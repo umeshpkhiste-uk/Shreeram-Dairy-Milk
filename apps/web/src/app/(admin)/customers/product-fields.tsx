@@ -27,8 +27,8 @@ export function ProductFields({
   );
 
   return (
-    <fieldset className="rounded-md border border-border p-4">
-      <legend className="px-1 text-sm font-medium text-text">Products</legend>
+    <fieldset>
+      <legend className="sr-only">Daily products</legend>
       <div className="flex flex-col gap-3">
         {rows.map(({ key, product }, index) => (
           <div key={key} className="flex flex-wrap items-end gap-3">

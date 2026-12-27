@@ -11,10 +11,10 @@ import { createClient } from '@/lib/supabase/server';
 import { OrderActions } from './order-actions';
 import { OrderForm } from './order-form';
 
-type PageProps = { searchParams: Promise<{ status?: string; search?: string }> };
+type PageProps = { searchParams: Promise<{ status?: string; search?: string; customer?: string }> };
 
 export default async function OrdersPage({ searchParams }: PageProps) {
-  const { status = 'any', search = '' } = await searchParams;
+  const { status = 'any', search = '', customer: customerId } = await searchParams;
   const supabase = await createClient();
   const [customers, workers, products, orders] = await Promise.all([
     listCustomers(supabase, { status: 'active' }),
@@ -63,6 +63,7 @@ export default async function OrdersPage({ searchParams }: PageProps) {
           })}
           workers={workerOptions}
           products={products}
+          initialCustomerName={customers.find((c) => c.id === customerId)?.full_name}
         />
       )}
 

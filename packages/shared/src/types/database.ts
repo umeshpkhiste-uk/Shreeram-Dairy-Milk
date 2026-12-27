@@ -560,6 +560,34 @@ export interface Database {
         Args: { p_bill_id: string };
         Returns: undefined;
       };
+      billing_list: {
+        Args: { p_month: string };
+        Returns: {
+          customer_id: string;
+          full_name: string;
+          mobile_number: string;
+          customer_status: CustomerStatus;
+          bill_id: string | null;
+          bill_number: string | null;
+          /** 'none' when the customer has no bill for the month. */
+          bill_status: BillStatus | 'none';
+          flagged: boolean;
+          charges_paise: number | null;
+          total_paise: number | null;
+          paid_paise: number | null;
+          due_paise: number | null;
+        }[];
+      };
+      billing_month_totals: {
+        Args: { p_month: string };
+        Returns: {
+          customers: number;
+          billed_customers: number;
+          charges_paise: number;
+          paid_paise: number;
+          due_paise: number;
+        }[];
+      };
       delete_bill: {
         Args: { p_bill_id: string };
         Returns: undefined;

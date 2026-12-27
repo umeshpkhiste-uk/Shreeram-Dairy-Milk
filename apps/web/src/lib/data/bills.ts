@@ -1,5 +1,6 @@
 import type { BillPdfData, Database } from '@shreeram/shared';
 
+import { contains } from './customers';
 import type { SupabaseServerClient } from './types';
 
 export type MonthlyBillRow = Database['public']['Tables']['monthly_bills']['Row'];
@@ -25,7 +26,63 @@ export async function listBillsForCustomer(
   return data ?? [];
 }
 
-/** All non-voided bills for a billing month, across customers — the Billing list page's source. */
+export type BillingListRow = Database['public']['Functions']['billing_list']['Returns'][number];
+
+export type BillingListFilters = {
+  name?: string;
+  mobile?: string;
+  bill?: string;
+  /** 'none' is no bill yet; 'flagged' is a bill marked for review. */
+  status?: string;
+  minTotalPaise?: number | null;
+  due?: string;
+};
+
+export const BILLING_SORT_COLUMNS = {
+  name: 'full_name',
+  total: 'total_paise',
+  due: 'due_paise',
+} as const;
+
+/** One page of a month's billing list, filtered and sorted by the database. */
+export async function listBillingPage(
+  supabase: SupabaseServerClient,
+  month: string,
+  filters: BillingListFilters,
+  sort: { by: keyof typeof BILLING_SORT_COLUMNS; descending: boolean },
+  { page, perPage }: { page: number; perPage: number },
+): Promise<{ rows: BillingListRow[]; total: number; page: number }> {
+  let query = supabase.rpc('billing_list', { p_month: month }, { count: 'exact' }).select('*');
+  if (filters.name) query = query.ilike('full_name', contains(filters.name));
+  if (filters.mobile) query = query.ilike('mobile_number', contains(filters.mobile));
+  if (filters.bill) query = query.ilike('bill_number', contains(filters.bill));
+  if (filters.status === 'flagged') query = query.eq('flagged', true);
+  else if (filters.status) query = query.filter('bill_status', 'eq', filters.status);
+  if (filters.minTotalPaise) query = query.gte('total_paise', filters.minTotalPaise);
+  if (filters.due === 'yes') query = query.gt('due_paise', 0);
+  if (filters.due === 'no') query = query.lte('due_paise', 0);
+
+  const from = (page - 1) * perPage;
+  const { data, count, error } = await query
+    .order(BILLING_SORT_COLUMNS[sort.by], { ascending: !sort.descending, nullsFirst: false })
+    .order('full_name')
+    .order('customer_id')
+    .range(from, from + perPage - 1);
+  // Past the last page, e.g. an old link: show the first one.
+  if (error?.code === 'PGRST103' && page > 1) {
+    return listBillingPage(supabase, month, filters, sort, { page: 1, perPage });
+  }
+  if (error) throw error;
+  return { rows: data ?? [], total: count ?? 0, page };
+}
+
+export async function getBillingMonthTotals(supabase: SupabaseServerClient, month: string) {
+  const { data, error } = await supabase.rpc('billing_month_totals', { p_month: month }).single();
+  if (error) throw error;
+  return data;
+}
+
+/** All non-voided bills for a billing month, across customers — the Reports page's source. */
 export async function listBillsForMonth(
   supabase: SupabaseServerClient,
   billingMonth: string,

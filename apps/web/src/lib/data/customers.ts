@@ -55,7 +55,8 @@ export const CUSTOMER_SORT_COLUMNS = {
   due: 'due_paise',
 } as const;
 
-const contains = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+/** An ilike pattern for text containing `term`, whatever characters it has. */
+export const contains = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
 
 /** One page of the Customers list, filtered and sorted by the database. */
 export async function listCustomerPage(
@@ -93,6 +94,17 @@ export async function listCustomerAreas(supabase: SupabaseServerClient): Promise
   const { data, error } = await supabase.from('customer_areas').select('locality').order('locality');
   if (error) throw error;
   return (data ?? []).map((a) => a.locality);
+}
+
+/** What the customer still owes on generated bills; below zero when paid in advance. */
+export async function getCustomerDuePaise(supabase: SupabaseServerClient, id: string): Promise<number> {
+  const { data, error } = await supabase
+    .from('customer_list')
+    .select('due_paise')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.due_paise ?? 0;
 }
 
 export async function getCustomer(

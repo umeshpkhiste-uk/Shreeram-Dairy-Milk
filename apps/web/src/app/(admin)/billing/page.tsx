@@ -2,64 +2,48 @@ import Link from 'next/link';
 
 import {
   BILL_STATUS_LABEL,
+  BILL_STATUS_TONE,
   firstOfMonth,
   formatBillingMonth,
   formatPaiseAsRupees,
+  parseRupeesToPaise,
   shiftMonth,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
-import { ActionForm } from '@/components/action-form';
-import { FilterForm } from '@/components/filter-form';
-import {
-  Badge,
-  buttonClass,
-  Card,
-  EmptyState,
-  PageHeader,
-  PrimaryButton,
-  Table,
-} from '@/components/ui';
-import { listBillsForMonth } from '@/lib/data/bills';
-import { listCustomers } from '@/lib/data/customers';
+import { FILTER_FIELD_CLASS, readTableState, SortHeading, TableFooter } from '@/components/data-table';
+import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
+import { Badge, buttonClass, PageHeader } from '@/components/ui';
+import { BILLING_SORT_COLUMNS, getBillingMonthTotals, listBillingPage } from '@/lib/data/bills';
 import { createClient } from '@/lib/supabase/server';
 
-import { createDraftBillAction } from './actions';
+import { CreateBillButton } from './create-bill-button';
 
-type PageProps = { searchParams: Promise<{ month?: string; search?: string; status?: string }> };
+const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
+const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
 
-const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
-  draft: 'neutral',
-  finalized: 'info',
-  partially_paid: 'warning',
-  paid: 'success',
-  voided: 'danger',
-};
+type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
+type PageProps = { searchParams: Promise<Params> };
 
 export default async function BillingListPage({ searchParams }: PageProps) {
-  const { month: monthParam, search, status } = await searchParams;
-  const month = firstOfMonth(monthParam ?? todayInBusinessTimezone());
-  const prevMonth = shiftMonth(month, -1);
-  const nextMonth = shiftMonth(month, 1);
-  // Month arrows keep the search.
-  const searchQuery =
-    (search ? `&search=${encodeURIComponent(search)}` : '') +
-    (status ? `&status=${encodeURIComponent(status)}` : '');
+  const params = await searchParams;
+  const thisMonth = firstOfMonth(todayInBusinessTimezone());
+  const month = firstOfMonth(params.month ?? thisMonth);
+  const table = readTableState('/billing', params, BILLING_SORT_COLUMNS, 'name');
 
   const supabase = await createClient();
-  const [allCustomers, bills] = await Promise.all([
-    listCustomers(supabase, { status: 'all', search }),
-    listBillsForMonth(supabase, month),
+  const [{ rows, total, page }, totals] = await Promise.all([
+    listBillingPage(
+      supabase,
+      month,
+      { ...params, minTotalPaise: params.min ? parseRupeesToPaise(params.min) : null },
+      table.sort,
+      table,
+    ),
+    getBillingMonthTotals(supabase, month),
   ]);
-  const billByCustomerId = new Map(bills.map((b) => [b.customer_id, b]));
-  // An inactive customer may still owe for days before they stopped.
-  const customers = allCustomers
-    .filter((c) => c.status === 'active' || billByCustomerId.has(c.id) || c.updated_at >= month)
-    .filter((c) => {
-      if (!status) return true;
-      const bill = billByCustomerId.get(c.id);
-      return status === 'none' ? !bill : bill?.status === status;
-    });
+  const filtered = FILTERS.some((f) => params[f]);
+  const withoutBill = totals.customers - totals.billed_customers;
 
   return (
     <div>
@@ -67,15 +51,22 @@ export default async function BillingListPage({ searchParams }: PageProps) {
         title="Billing"
         actions={
           <div className="flex items-center gap-2">
+            {month === thisMonth ? null : (
+              <Link href={table.href({ month: thisMonth })} className={buttonClass('secondary')}>
+                This month
+              </Link>
+            )}
             <Link
-              href={`/billing?month=${prevMonth}${searchQuery}`}
+              href={table.href({ month: shiftMonth(month, -1) })}
+              aria-label="Previous month"
               className={buttonClass('secondary')}
             >
               ‹
             </Link>
-            <span className="px-2 text-sm font-medium text-text">{formatBillingMonth(month)}</span>
+            <span className="min-w-32 text-center text-sm font-medium text-text">{formatBillingMonth(month)}</span>
             <Link
-              href={`/billing?month=${nextMonth}${searchQuery}`}
+              href={table.href({ month: shiftMonth(month, 1) })}
+              aria-label="Next month"
               className={buttonClass('secondary')}
             >
               ›
@@ -84,86 +75,163 @@ export default async function BillingListPage({ searchParams }: PageProps) {
         }
       />
 
-      <Card className="mb-6">
-        <FilterForm className="flex flex-wrap items-start gap-3">
-          <input type="hidden" name="month" value={month} />
-          <label className="flex flex-col gap-1 text-sm font-medium text-text">
-            Status
-            <select name="status" defaultValue={status ?? ''} className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary">
-              <option value="">Any status</option>
-              <option value="none">No bill yet</option>
-              {Object.entries(BILL_STATUS_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-1 flex-col gap-1 text-sm font-medium text-text">
-            Customer search
-            <input
-              name="search"
-              defaultValue={search ?? ''}
-              placeholder="Name or mobile number"
-              className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-            />
-          </label>
-        </FilterForm>
-      </Card>
+      <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm md:grid-cols-4">
+        <Total label="Customers billed" value={`${totals.billed_customers} of ${totals.customers}`} />
+        <Total label="Charged this month" value={formatPaiseAsRupees(totals.charges_paise)} />
+        <Total label="Received" value={formatPaiseAsRupees(totals.paid_paise)} />
+        <Total label="Due, with earlier balance" value={formatPaiseAsRupees(totals.due_paise)} />
+      </dl>
 
-      {customers.length === 0 ? (
-        <EmptyState title="No customers match these filters" />
-      ) : (
-      <Table>
-        <thead className="bg-surface-muted text-xs font-medium uppercase text-text-secondary">
-          <tr>
-            <th className="px-4 py-3">Customer</th>
-            <th className="px-4 py-3">Bill</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Total payable</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {customers.map((customer) => {
-            const bill = billByCustomerId.get(customer.id);
-            return (
-              <tr key={customer.id} className="hover:bg-surface-muted">
-                <td className="px-4 py-3 font-medium text-text">
-                  {customer.full_name}
-                  {customer.status === 'active' ? '' : ' (inactive)'}
-                </td>
-                <td className="px-4 py-3 text-text-secondary">{bill?.bill_number ?? '—'}</td>
-                <td className="px-4 py-3">
-                  {bill ? (
-                    <Badge label={bill.status} tone={STATUS_TONE[bill.status]} />
-                  ) : (
-                    <Badge label="Not created" tone="neutral" />
-                  )}
-                </td>
-                <td className="px-4 py-3 text-text-secondary">
-                  {bill ? formatPaiseAsRupees(bill.total_payable_paise) : '—'}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {bill ? (
-                    <Link href={`/billing/${bill.id}`} className={`inline-block ${buttonClass('info')}`}>
-                      View
-                    </Link>
-                  ) : (
-                    <ActionForm
-                      key={month}
-                      action={createDraftBillAction.bind(null, customer.id, month)}
-                    >
-                      <PrimaryButton type="submit">Create bill</PrimaryButton>
-                    </ActionForm>
-                  )}
-                </td>
+      <FilterForm className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+        <input type="hidden" name="month" value={month} />
+        <input type="hidden" name="sort" value={params.sort ?? ''} />
+
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2">
+          <p className="text-sm text-text-secondary" aria-live="polite">
+            <span className="font-semibold text-text tabular-nums">{total}</span>{' '}
+            {total === 1 ? 'customer' : 'customers'}
+            {filtered ? ' found' : ''}
+          </p>
+          {filtered ? (
+            <ClearFiltersButton keep={['per']} />
+          ) : withoutBill > 0 ? (
+            // A full load, so the Status box below shows the choice too.
+            <a href={table.href({ month, status: 'none' })} className={buttonClass('secondary')}>
+              Show {withoutBill} without a bill
+            </a>
+          ) : null}
+        </div>
+
+        <div className="overflow-x-auto border-y border-border">
+          <table className="w-full min-w-[56rem] table-fixed text-left text-sm">
+            <colgroup>
+              <col className="w-[21%]" />
+              <col className="w-[12.5%]" />
+              <col className="w-[15.5%]" />
+              <col className="w-[15%]" />
+              <col className="w-[11.5%]" />
+              <col className="w-[11.5%]" />
+              <col className="w-[13%]" />
+            </colgroup>
+            <thead className="bg-surface-muted text-text-secondary">
+              <tr className="text-xs font-medium uppercase">
+                <SortHeading table={table} by="name" label="Customer" />
+                <th className="px-2 pt-3 pb-1">Mobile</th>
+                <th className="px-2 pt-3 pb-1">Bill number</th>
+                <th className="px-2 pt-3 pb-1">Status</th>
+                <SortHeading table={table} by="total" label="Total" descendingFirst />
+                <SortHeading table={table} by="due" label="Due" descendingFirst />
+                <th className="px-2 pt-3 pb-1">
+                  <span className="sr-only">Action</span>
+                </th>
               </tr>
-            );
-          })}
-        </tbody>
-      </Table>
-      )}
+              <tr className="border-b border-border">
+                <th className="px-2 pt-1 pb-3">
+                  <input name="name" aria-label="Filter by customer" defaultValue={params.name} placeholder="Search name" className={FILTER_FIELD_CLASS} />
+                </th>
+                <th className="px-2 pt-1 pb-3">
+                  <input name="mobile" aria-label="Filter by mobile" inputMode="tel" defaultValue={params.mobile} placeholder="Number" className={FILTER_FIELD_CLASS} />
+                </th>
+                <th className="px-2 pt-1 pb-3">
+                  <input name="bill" aria-label="Filter by bill number" defaultValue={params.bill} placeholder="Bill number" className={FILTER_FIELD_CLASS} />
+                </th>
+                <th className="px-2 pt-1 pb-3">
+                  <select name="status" aria-label="Filter by status" defaultValue={params.status ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any status</option>
+                    <option value="none">No bill yet</option>
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {BILL_STATUS_LABEL[s]}
+                      </option>
+                    ))}
+                    <option value="flagged">Needs review</option>
+                  </select>
+                </th>
+                <th className="px-2 pt-1 pb-3">
+                  <input name="min" aria-label="Filter by lowest total, in rupees" inputMode="decimal" defaultValue={params.min} placeholder="From ₹" className={FILTER_FIELD_CLASS} />
+                </th>
+                <th className="px-2 pt-1 pb-3">
+                  <select name="due" aria-label="Filter by amount due" defaultValue={params.due ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any</option>
+                    <option value="yes">Due</option>
+                    <option value="no">No dues</option>
+                  </select>
+                </th>
+                <th />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center">
+                    <p className="font-medium text-text">No customers match these filters</p>
+                    <p className="mt-1 text-text-secondary">Change a filter above, or clear them all.</p>
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => (
+                  <tr key={row.customer_id} className="hover:bg-surface-muted">
+                    <td className="px-2 py-2.5">
+                      <Link href={`/customers/${row.customer_id}`} className={`inline-block max-w-full ${buttonClass('secondary')}`}>
+                        {row.full_name}
+                      </Link>
+                      {row.customer_status === 'active' ? null : (
+                        <span className="ml-2 text-text-secondary">Inactive</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2.5 text-text-secondary tabular-nums">{row.mobile_number}</td>
+                    <td className="px-2 py-2.5 break-words text-text-secondary">{row.bill_number ?? '—'}</td>
+                    <td className="px-2 py-2.5">
+                      <div className="flex flex-col items-start gap-1">
+                        {row.bill_status === 'none' ? (
+                          <Badge label="No bill yet" tone="neutral" />
+                        ) : (
+                          <Badge label={BILL_STATUS_LABEL[row.bill_status]} tone={BILL_STATUS_TONE[row.bill_status]} />
+                        )}
+                        {row.flagged ? <Badge label="Needs review" tone="warning" /> : null}
+                      </div>
+                    </td>
+                    <td className="px-2 py-2.5 text-text tabular-nums">
+                      {row.total_paise === null ? '—' : formatPaiseAsRupees(row.total_paise)}
+                    </td>
+                    <td className="px-2 py-2.5 tabular-nums">
+                      {row.due_paise ? (
+                        <span className={row.due_paise > 0 ? 'font-semibold text-danger' : 'text-success'}>
+                          {row.due_paise > 0
+                            ? formatPaiseAsRupees(row.due_paise)
+                            : `${formatPaiseAsRupees(-row.due_paise)} advance`}
+                        </span>
+                      ) : (
+                        <span className="text-text-secondary">—</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2.5 text-right">
+                      {row.bill_id ? (
+                        <Link href={`/billing/${row.bill_id}`} className={`inline-block ${buttonClass('info')}`}>
+                          View
+                        </Link>
+                      ) : (
+                        <CreateBillButton key={month} customerId={row.customer_id} month={month} />
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <TableFooter {...table} page={page} total={total} />
+      </FilterForm>
+    </div>
+  );
+}
+
+function Total({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-sm text-text-secondary">{label}</dt>
+      <dd className="mt-0.5 text-lg font-semibold text-text tabular-nums">{value}</dd>
     </div>
   );
 }

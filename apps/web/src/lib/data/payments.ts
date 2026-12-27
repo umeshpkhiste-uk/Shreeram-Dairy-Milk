@@ -109,6 +109,24 @@ export async function listRecentPayments(
   return data ?? [];
 }
 
+/** The customer's newest payment that still counts. */
+export async function getLastPayment(
+  supabase: SupabaseServerClient,
+  customerId: string,
+): Promise<PaymentRow | null> {
+  const { data, error } = await supabase
+    .from('payments')
+    .select('*')
+    .eq('customer_id', customerId)
+    .is('voided_at', null)
+    .order('payment_date', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function listPaymentsForBillIds(
   supabase: SupabaseServerClient,
   billIds: string[],

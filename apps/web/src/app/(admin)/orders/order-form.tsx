@@ -57,16 +57,21 @@ export function OrderForm({
   customers,
   workers,
   products,
+  initialCustomerName = '',
 }: {
   customers: OrderCustomer[];
   workers: SelectOption[];
   products: Product[];
+  /** Set when opened from a customer's page. */
+  initialCustomerName?: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const confirmDialog = useRef<HTMLDialogElement>(null);
   const today = todayInBusinessTimezone();
-  const [customerName, setCustomerName] = useState('');
-  const [workerId, setWorkerId] = useState('');
+  const [customerName, setCustomerName] = useState(initialCustomerName);
+  const [workerId, setWorkerId] = useState(
+    customers.find((c) => c.name === initialCustomerName)?.workerId ?? '',
+  );
   const [orderDate, setOrderDate] = useState(today);
   const [lines, setLines] = useState<Line[]>([]);
   const [pickedId, setPickedId] = useState('');

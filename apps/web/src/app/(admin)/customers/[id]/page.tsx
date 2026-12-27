@@ -1,175 +1,460 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import {
+  BILL_STATUS_LABEL,
+  BILL_STATUS_TONE,
   customerProducts,
+  dayStatus,
+  firstOfMonth,
   formatBillingMonth,
   formatDate,
   formatPaiseAsRupees,
   formatQuantity,
+  shiftDate,
   todayInBusinessTimezone,
   unitLabel,
+  whatsappNumber,
+  type DeliveryStatus,
 } from '@shreeram/shared';
 
 import { ActionForm } from '@/components/action-form';
-import { Badge, buttonClass, Card, EmptyState, PageHeader, PrimaryButton, WarningButton } from '@/components/ui';
+import { Badge, buttonClass, Card, EmptyState, PrimaryButton, Table, WarningButton } from '@/components/ui';
 import { listBillsForCustomer } from '@/lib/data/bills';
 import { listRatesForCustomer } from '@/lib/data/customer-rates';
-import { getCustomer, listCustomerProductsHistory } from '@/lib/data/customers';
+import {
+  getCustomer,
+  getCustomerDuePaise,
+  listCustomerAreas,
+  listCustomerProductsHistory,
+} from '@/lib/data/customers';
+import { listDeliveriesForCustomerInRange } from '@/lib/data/deliveries';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listOrdersForCustomer } from '@/lib/data/orders';
+import { getLastPayment } from '@/lib/data/payments';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
+import { BackButton } from '../../billing/[id]/back-button';
 import { setCustomerStatusAction, updateCustomerAction } from '../actions';
 import { CustomerForm } from '../customer-form';
 import { setCustomerRateAction } from './actions';
 import { RateForm } from './rate-form';
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> };
 
-export default async function CustomerDetailPage({ params }: PageProps) {
+const HEAD_CLASS = 'bg-surface-muted text-xs font-medium uppercase text-text-secondary';
+
+export default async function CustomerDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const { tab: tabParam } = await searchParams;
   const supabase = await createClient();
+  const today = todayInBusinessTimezone();
+  const month = firstOfMonth(today);
 
-  const [customer, milkTypes, workers, bills, rates, orders, productChanges] = await Promise.all([
-    getCustomer(supabase, id),
-    listAllMilkTypes(supabase),
-    listWorkers(supabase),
-    listBillsForCustomer(supabase, id),
-    listRatesForCustomer(supabase, id),
-    listOrdersForCustomer(supabase, id),
-    listCustomerProductsHistory(supabase, id),
-  ]);
+  const [customer, milkTypes, workers, areas, bills, rates, orders, productChanges, duePaise, lastPayment, deliveries] =
+    await Promise.all([
+      getCustomer(supabase, id),
+      listAllMilkTypes(supabase),
+      listWorkers(supabase),
+      listCustomerAreas(supabase),
+      listBillsForCustomer(supabase, id),
+      listRatesForCustomer(supabase, id),
+      listOrdersForCustomer(supabase, id),
+      listCustomerProductsHistory(supabase, id),
+      getCustomerDuePaise(supabase, id),
+      getLastPayment(supabase, id),
+      listDeliveriesForCustomerInRange(supabase, id, month, today),
+    ]);
   if (!customer) notFound();
 
   // One bill per month: a voided bill was replaced by (or is awaiting) that
   // month's live bill, so it doesn't belong in the history list.
   const monthlyBills = bills.filter((b) => b.status !== 'voided');
   const milkTypeById = new Map(milkTypes.map((m) => [m.id, m]));
-  const boundUpdate = updateCustomerAction.bind(null, id);
-  const boundSetRate = setCustomerRateAction.bind(null, id);
-  const nextStatus = customer.status === 'active' ? 'inactive' : 'active';
+  const active = customer.status === 'active';
+  const nextStatus = active ? 'inactive' : 'active';
+
+  const tabs = [
+    ['overview', 'Overview'],
+    ['details', 'Edit details'],
+    ['pricing', 'Pricing'],
+    ['bills', `Bills (${monthlyBills.length})`],
+    ['orders', `Orders (${orders.length})`],
+  ] as const;
+  const tab = tabs.find(([key]) => key === tabParam)?.[0] ?? 'overview';
+
+  // Same rule as resolve_milk_price_paise: the customer's own rate, else the standard price.
+  // effective_to is the first day the rate no longer holds.
+  const isCurrent = (r: { effective_from: string; effective_to: string | null }) =>
+    r.effective_from <= today && (r.effective_to === null || r.effective_to > today);
+  const dailyProducts = customerProducts(customer).map(({ milkTypeId, quantity }) => {
+    const product = milkTypeById.get(milkTypeId);
+    const ownRate = rates.find((r) => r.milk_type_id === milkTypeId && isCurrent(r));
+    const pricePaise = ownRate?.price_paise ?? product?.default_price_paise ?? 0;
+    return {
+      milkTypeId,
+      name: product?.name ?? 'Product',
+      unit: product?.unit,
+      quantity,
+      pricePaise,
+      ownRate: !!ownRate,
+      amountPaise: Math.round((pricePaise * quantity) / 1000),
+    };
+  });
+
+  const statusesByDay = new Map<string, DeliveryStatus[]>();
+  for (const d of deliveries) {
+    statusesByDay.set(d.delivery_date, [...(statusesByDay.get(d.delivery_date) ?? []), d.status]);
+  }
+  const days = { completed: 0, partial: 0, missed: 0, skipped: 0 };
+  for (const statuses of statusesByDay.values()) {
+    const status = dayStatus(statuses);
+    if (status) days[status] += 1;
+  }
+
+  const unpaidBill = monthlyBills.find((b) => b.status === 'finalized' || b.status === 'partially_paid');
+  const worker = workers.find((w) => w.id === customer.assigned_worker_id);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={customer.full_name}
-        description={customer.mobile_number}
-        actions={
+      <header className="flex flex-wrap items-start gap-4">
+        <BackButton fallbackHref="/customers" />
+        <div className="min-w-0 flex-1">
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold text-text">
+            {customer.full_name}
+            <Badge label={active ? 'Active' : 'Inactive'} tone={active ? 'success' : 'neutral'} />
+          </h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            {[customer.mobile_number, customer.locality].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={`https://wa.me/${whatsappNumber(customer.mobile_number)}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass('secondary')}
+          >
+            WhatsApp
+          </a>
+          {active ? (
+            <Link href={`/orders?customer=${id}`} className={buttonClass('info')}>
+              New order
+            </Link>
+          ) : null}
           <ActionForm action={setCustomerStatusAction.bind(null, id, nextStatus)}>
-            {customer.status === 'active' ? (
+            {active ? (
               <WarningButton type="submit">Deactivate</WarningButton>
             ) : (
               <PrimaryButton type="submit">Reactivate</PrimaryButton>
             )}
           </ActionForm>
-        }
-      />
-
-      <Card>
-        <div className="mb-4 flex items-center gap-2">
-          <Badge
-            label={customer.status === 'active' ? 'Active' : 'Inactive'}
-            tone={customer.status === 'active' ? 'success' : 'neutral'}
-          />
         </div>
-        <CustomerForm
-          // A new change resets the form: one set for later must not stay typed in as today's.
-          key={productChanges[0]?.set_at}
-          customer={customer}
-          milkTypes={milkTypes}
-          workers={workers}
-          action={boundUpdate}
-          submitLabel="Save changes"
-        />
-      </Card>
+      </header>
 
-      {productChanges.length > 1 ? (
+      <nav aria-label="Customer" className="flex gap-1 overflow-x-auto border-b border-border">
+        {tabs.map(([key, label]) => (
+          // Replaces the address, so Back leaves the customer instead of stepping through tabs.
+          <Link
+            key={key}
+            href={`/customers/${id}?tab=${key}`}
+            replace
+            scroll={false}
+            aria-current={tab === key ? 'page' : undefined}
+            className={`shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+              tab === key
+                ? 'border-primary text-primary'
+                : 'border-transparent text-text-secondary hover:text-text'
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === 'overview' ? (
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <Card>
+            <h2 className="text-sm font-medium text-text-secondary">
+              {duePaise < 0 ? 'Paid in advance' : 'Amount due'}
+            </h2>
+            <p
+              className={`mt-1 text-2xl font-semibold tabular-nums ${
+                duePaise > 0 ? 'text-danger' : duePaise < 0 ? 'text-success' : 'text-text'
+              }`}
+            >
+              {formatPaiseAsRupees(Math.abs(duePaise))}
+            </p>
+            <p className="mt-2 text-sm text-text-secondary">
+              {lastPayment
+                ? `Last payment ${formatPaiseAsRupees(lastPayment.amount_paise)} on ${formatDate(lastPayment.payment_date)}`
+                : 'No payment recorded yet'}
+            </p>
+            {unpaidBill ? (
+              <div className="mt-4 flex justify-end">
+                <Link href={`/billing/${unpaidBill.id}`} className={buttonClass('primary')}>
+                  Open bill to record payment
+                </Link>
+              </div>
+            ) : null}
+          </Card>
+
+          <Card>
+            <h2 className="text-sm font-medium text-text-secondary">
+              Deliveries recorded in {formatBillingMonth(month)}
+            </h2>
+            <dl className="mt-3 grid grid-cols-4 gap-3">
+              <DayCount label="Delivered" days={days.completed} />
+              <DayCount label="Partial" days={days.partial} />
+              <DayCount label="Missed" days={days.missed} />
+              <DayCount label="Informed" days={days.skipped} />
+            </dl>
+            <div className="mt-4 flex justify-end">
+              <Link href={`/deliveries/${id}`} className={buttonClass('info')}>
+                Open calendar
+              </Link>
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="font-semibold text-text">Daily products</h2>
+            <ul className="mt-3 divide-y divide-border border-y border-border text-sm">
+              {dailyProducts.map((p) => (
+                <li key={p.milkTypeId} className="flex items-center justify-between gap-4 py-2.5">
+                  <div>
+                    <p className="font-medium text-text">{p.name}</p>
+                    <p className="text-text-secondary tabular-nums">
+                      {formatQuantity(p.quantity, p.unit)} × {formatPaiseAsRupees(p.pricePaise)}/
+                      {unitLabel(p.unit)}
+                      {p.ownRate ? ' (own rate)' : ''}
+                    </p>
+                  </div>
+                  <span className="tabular-nums">{formatPaiseAsRupees(p.amountPaise)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 flex justify-between text-sm font-semibold text-text">
+              <span>Per day</span>
+              <span className="tabular-nums">
+                {formatPaiseAsRupees(dailyProducts.reduce((sum, p) => sum + p.amountPaise, 0))}
+              </span>
+            </p>
+          </Card>
+
+          <Card>
+            <h2 className="font-semibold text-text">Delivery and contact</h2>
+            <dl className="mt-3 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+              <Fact label="Address">{customer.address}</Fact>
+              <Fact label="Landmark">{customer.landmark}</Fact>
+              <Fact label="Worker">{worker?.fullName ?? <Badge label="Not assigned" tone="warning" />}</Fact>
+              <Fact label="Delivery time">{customer.preferred_delivery_window}</Fact>
+              <Fact label="Customer since">{formatDate(customer.delivery_start_date)}</Fact>
+              <Fact label="Email">{customer.email}</Fact>
+              <Fact label="Billing contact">
+                {[customer.billing_contact_name, customer.billing_contact_phone].filter(Boolean).join(' · ')}
+              </Fact>
+              <Fact label="Notes">{customer.notes}</Fact>
+            </dl>
+          </Card>
+        </div>
+      ) : null}
+
+      {tab === 'details' ? (
+        <>
+          <Card>
+            <CustomerForm
+              customer={customer}
+              milkTypes={milkTypes}
+              workers={workers}
+              areas={areas}
+              // One set for later must not stay typed in as today's.
+              productsVersion={productChanges[0]?.set_at}
+              action={updateCustomerAction.bind(null, id)}
+              submitLabel="Save changes"
+            />
+          </Card>
+          {productChanges.length > 1 ? (
+            <Card>
+              <h2 className="mb-3 font-semibold text-text">Product and quantity changes</h2>
+              <ul className="divide-y divide-border border-t border-border text-sm">
+                {productChanges.map((change) => (
+                  <li key={change.effective_from} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                    <span className="w-36 text-text-secondary">
+                      {change.effective_from === '2000-01-01' ? 'At the start' : `From ${formatDate(change.effective_from)}`}
+                    </span>
+                    <span className="flex-1 text-text">
+                      {customerProducts(change)
+                        .map((p) => {
+                          const product = milkTypeById.get(p.milkTypeId);
+                          return `${product?.name ?? 'Product'} ${formatQuantity(p.quantity, product?.unit)}`;
+                        })
+                        .join(', ')}
+                    </span>
+                    {change.effective_from > today ? <Badge label="Not started yet" tone="info" /> : null}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+        </>
+      ) : null}
+
+      {tab === 'pricing' ? (
         <Card>
-          <h2 className="mb-3 text-lg font-semibold text-text">Product and quantity changes</h2>
-          <ul className="flex flex-col gap-1 text-sm text-text-secondary">
-            {productChanges.map((change) => (
-              <li key={change.effective_from}>
-                {change.effective_from === '2000-01-01' ? 'At the start' : `From ${formatDate(change.effective_from)}`}
-                {change.effective_from > todayInBusinessTimezone() ? ' (not started yet)' : ''}:{' '}
-                {customerProducts(change)
-                  .map((p) => {
-                    const product = milkTypeById.get(p.milkTypeId);
-                    return `${product?.name ?? 'Product'} ${formatQuantity(p.quantity, product?.unit)}`;
-                  })
-                  .join(', ')}
-              </li>
-            ))}
-          </ul>
+          <h2 className="font-semibold text-text">Customer&rsquo;s own rates</h2>
+          <p className="mt-1 mb-4 max-w-2xl text-sm text-text-secondary">
+            A new rate is charged from its start date, also for days already recorded; a bill it
+            changes is marked to be generated again. Products without a rate here use the standard
+            price.
+          </p>
+          <RateForm milkTypes={milkTypes} action={setCustomerRateAction.bind(null, id)} />
+          {rates.length > 0 ? (
+            <div className="mt-6">
+              <Table>
+                <thead className={HEAD_CLASS}>
+                  <tr>
+                    <th className="px-4 py-3">Product</th>
+                    <th className="px-4 py-3">Rate</th>
+                    <th className="px-4 py-3">From</th>
+                    <th className="px-4 py-3">Until</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rates.map((r) => {
+                    const product = milkTypeById.get(r.milk_type_id);
+                    const upcoming = r.effective_from > today;
+                    return (
+                      <tr key={r.id}>
+                        <td className="px-4 py-3 font-medium text-text">{product?.name ?? 'Product'}</td>
+                        <td className="px-4 py-3 tabular-nums">
+                          {formatPaiseAsRupees(r.price_paise)}/{unitLabel(product?.unit)}
+                        </td>
+                        <td className="px-4 py-3 text-text-secondary">{formatDate(r.effective_from)}</td>
+                        <td className="px-4 py-3 text-text-secondary">
+                          {r.effective_to ? formatDate(shiftDate(r.effective_to, -1)) : '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            label={isCurrent(r) ? 'Current' : upcoming ? 'Not started yet' : 'Ended'}
+                            tone={isCurrent(r) ? 'success' : upcoming ? 'info' : 'neutral'}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </div>
+          ) : null}
         </Card>
       ) : null}
 
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold text-text">Pricing</h2>
-        <p className="mb-4 text-sm text-text-secondary">
-          The customer&rsquo;s own rates. A new rate is charged from its start date, also for days
-          already recorded; a bill it changes is marked to be generated again.
-        </p>
-        <RateForm milkTypes={milkTypes} action={boundSetRate} />
-        {rates.length > 0 ? (
-          <ul className="mt-4 flex flex-col gap-1 text-sm text-text-secondary">
-            {rates.map((r) => (
-              <li key={r.id}>
-                {milkTypeById.get(r.milk_type_id)?.name ?? 'Product'}: {formatPaiseAsRupees(r.price_paise)}/
-                {unitLabel(milkTypeById.get(r.milk_type_id)?.unit)}{' '}
-                from {formatDate(r.effective_from)}
-                {r.effective_to ? ` to ${r.effective_to}` : ' (current)'}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </Card>
-
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold text-text">Billing history</h2>
-        {monthlyBills.length === 0 ? (
+      {tab === 'bills' ? (
+        monthlyBills.length === 0 ? (
           <EmptyState title="No bills yet" description="Bills appear here once created from the Billing tab." />
         ) : (
-          <ul className="flex flex-col gap-2">
-            {monthlyBills.map((bill) => (
-              <li key={bill.id}>
-                <Link href={`/billing/${bill.id}`} className={`inline-block ${buttonClass('secondary')}`}>
-                  {formatBillingMonth(bill.billing_month)}
-                </Link>
-                <span className="ml-2 text-sm text-text-secondary">
-                  {bill.bill_number} · {formatPaiseAsRupees(bill.total_payable_paise)} · {bill.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+          <Table>
+            <thead className={HEAD_CLASS}>
+              <tr>
+                <th className="px-4 py-3">Month</th>
+                <th className="px-4 py-3">Bill number</th>
+                <th className="px-4 py-3">Total</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3"><span className="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border bg-surface">
+              {monthlyBills.map((bill) => (
+                <tr key={bill.id}>
+                  <td className="px-4 py-3 font-medium text-text">{formatBillingMonth(bill.billing_month)}</td>
+                  <td className="px-4 py-3 text-text-secondary">{bill.bill_number}</td>
+                  <td className="px-4 py-3 tabular-nums">{formatPaiseAsRupees(bill.total_payable_paise)}</td>
+                  <td className="px-4 py-3">
+                    <Badge label={BILL_STATUS_LABEL[bill.status]} tone={BILL_STATUS_TONE[bill.status]} />
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Link href={`/billing/${bill.id}`} className={`inline-block ${buttonClass('info')}`}>
+                      View bill
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )
+      ) : null}
 
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold text-text">One-time orders</h2>
-        <p className="mb-4 text-sm text-text-secondary">
-          Paneer, ghee, and other one-time items this customer ordered — kept separate from the
-          monthly milk bills above, never added to their total.
-        </p>
-        {orders.length === 0 ? (
-          <EmptyState title="No one-time orders yet" description="Orders placed from the Orders tab appear here." />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {orders.map(({ order, items, totalAmountPaise }) => (
-              <li key={order.id}>
-                <Link href={`/orders/${order.id}/print`} className={`inline-block ${buttonClass('secondary')}`}>
-                  {items.map((i) => i.productName).join(', ') || 'Order'}
-                </Link>
-                <span className="ml-2 text-sm text-text-secondary">
-                  {formatDate(order.order_date)} · {formatPaiseAsRupees(totalAmountPaise)} ·{' '}
-                  {order.status === 'cancelled' ? 'cancelled' : order.payment_status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {tab === 'orders' ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-text-secondary">
+            One-time items such as paneer and ghee. They are kept separate from the monthly bills
+            and are not in the amount due.
+          </p>
+          {orders.length === 0 ? (
+            <EmptyState title="No one-time orders yet" description="Use New order above to place one." />
+          ) : (
+            <Table>
+              <thead className={HEAD_CLASS}>
+                <tr>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Items</th>
+                  <th className="px-4 py-3">Total</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3"><span className="sr-only">Action</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border bg-surface">
+                {orders.map(({ order, items, totalAmountPaise }) => {
+                  const cancelled = order.status === 'cancelled';
+                  const paid = order.payment_status === 'paid';
+                  return (
+                    <tr key={order.id}>
+                      <td className="px-4 py-3 text-text-secondary">{formatDate(order.order_date)}</td>
+                      <td className="px-4 py-3 font-medium text-text">
+                        {items.map((i) => i.productName).join(', ') || 'Order'}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">{formatPaiseAsRupees(totalAmountPaise)}</td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          label={cancelled ? 'Cancelled' : paid ? 'Paid' : 'Unpaid'}
+                          tone={cancelled ? 'neutral' : paid ? 'success' : 'warning'}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link href={`/orders/${order.id}/print`} className={`inline-block ${buttonClass('info')}`}>
+                          View order
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function DayCount({ label, days }: { label: string; days: number }) {
+  return (
+    <div>
+      <dt className="text-sm text-text-secondary">{label}</dt>
+      <dd className="text-lg font-semibold text-text tabular-nums">{days}</dd>
+    </div>
+  );
+}
+
+/** Left out when the customer has nothing saved for it. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return children ? (
+    <>
+      <dt className="text-text-secondary">{label}</dt>
+      <dd className="break-words text-text">{children}</dd>
+    </>
+  ) : null;
 }

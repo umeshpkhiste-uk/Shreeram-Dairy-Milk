@@ -1,9 +1,8 @@
 import { customerProducts, formatPaiseAsRupees, formatQuantity } from '@shreeram/shared';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 
+import { FILTER_FIELD_CLASS, readTableState, SortHeading, TableFooter } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
-import { Icon } from '@/components/icon';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
 import {
   CUSTOMER_SORT_COLUMNS,
@@ -16,15 +15,9 @@ import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
 const FILTERS = ['name', 'mobile', 'area', 'product', 'worker', 'due', 'status'] as const;
-const PAGE_SIZES = [10, 25, 50, 100];
-const DEFAULT_PAGE_SIZE = 25;
 
-type SortKey = keyof typeof CUSTOMER_SORT_COLUMNS;
 type Params = Partial<Record<(typeof FILTERS)[number] | 'sort' | 'per' | 'page', string>>;
 type PageProps = { searchParams: Promise<Params> };
-
-const FIELD_CLASS =
-  'w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm font-normal normal-case text-text outline-none focus:border-primary';
 
 export default async function CustomersPage({ searchParams }: PageProps) {
   const params = await searchParams;
@@ -47,52 +40,9 @@ export default async function CustomersPage({ searchParams }: PageProps) {
     due: params.due === 'yes' || params.due === 'no' ? params.due : undefined,
     status: params.status === 'inactive' || params.status === 'all' ? params.status : 'active',
   };
-  const sortParam = params.sort ?? 'name';
-  const sortName = sortParam.replace(/^-/, '');
-  const sortBy: SortKey = sortName in CUSTOMER_SORT_COLUMNS ? (sortName as SortKey) : 'name';
-  const descending = sortParam.startsWith('-');
-  const perPage = PAGE_SIZES.includes(Number(params.per)) ? Number(params.per) : DEFAULT_PAGE_SIZE;
-  const wantedPage = Math.max(1, Math.trunc(Number(params.page)) || 1);
-
-  const { rows, total, page } = await listCustomerPage(
-    supabase,
-    filters,
-    { by: sortBy, descending },
-    { page: wantedPage, perPage },
-  );
-  const pageCount = Math.max(1, Math.ceil(total / perPage));
+  const table = readTableState('/customers', params, CUSTOMER_SORT_COLUMNS, 'name');
+  const { rows, total, page } = await listCustomerPage(supabase, filters, table.sort, table);
   const filtered = FILTERS.some((f) => params[f] && !(f === 'status' && params[f] === 'active'));
-
-  function href(changes: Params) {
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries({ ...params, page: undefined, ...changes })) {
-      if (value) query.set(key, value);
-    }
-    return `/customers?${query}`;
-  }
-
-  /** A heading that sorts; clicking it again reverses the order. */
-  function sortHeading(key: SortKey, label: string, descendingFirst = false): ReactNode {
-    const current = sortBy === key;
-    const next = current ? !descending : descendingFirst;
-    return (
-      <Link
-        href={href({ sort: `${next ? '-' : ''}${key}` })}
-        scroll={false}
-        title={`Sort by ${label.toLowerCase()}`}
-        className="inline-flex items-center gap-1 rounded-sm hover:text-text"
-      >
-        {label}
-        <span className={current ? 'text-primary' : 'opacity-40'}>
-          <Icon>
-            <path d={!current ? 'M8 10l4-4 4 4M8 14l4 4 4-4' : descending ? 'M7 10l5 5 5-5' : 'M7 14l5-5 5 5'} />
-          </Icon>
-        </span>
-      </Link>
-    );
-  }
-  const ariaSort = (key: SortKey) =>
-    sortBy === key ? (descending ? 'descending' : 'ascending') : undefined;
 
   return (
     <div>
@@ -131,29 +81,23 @@ export default async function CustomersPage({ searchParams }: PageProps) {
             </colgroup>
             <thead className="bg-surface-muted text-text-secondary">
               <tr className="text-xs font-medium uppercase">
-                <th className="px-2 pt-3 pb-1" aria-sort={ariaSort('name')}>
-                  {sortHeading('name', 'Name')}
-                </th>
+                <SortHeading table={table} by="name" label="Name" />
                 <th className="px-2 pt-3 pb-1">Mobile</th>
-                <th className="px-2 pt-3 pb-1" aria-sort={ariaSort('area')}>
-                  {sortHeading('area', 'Area')}
-                </th>
+                <SortHeading table={table} by="area" label="Area" />
                 <th className="px-2 pt-3 pb-1">Daily products</th>
                 <th className="px-2 pt-3 pb-1">Worker</th>
-                <th className="px-2 pt-3 pb-1" aria-sort={ariaSort('due')}>
-                  {sortHeading('due', 'Due', true)}
-                </th>
+                <SortHeading table={table} by="due" label="Due" descendingFirst />
                 <th className="px-2 pt-3 pb-1">Status</th>
               </tr>
               <tr className="border-b border-border">
                 <th className="px-2 pt-1 pb-3">
-                  <input name="name" aria-label="Filter by name" defaultValue={params.name} placeholder="Search name" className={FIELD_CLASS} />
+                  <input name="name" aria-label="Filter by name" defaultValue={params.name} placeholder="Search name" className={FILTER_FIELD_CLASS} />
                 </th>
                 <th className="px-2 pt-1 pb-3">
-                  <input name="mobile" aria-label="Filter by mobile" inputMode="tel" defaultValue={params.mobile} placeholder="Number" className={FIELD_CLASS} />
+                  <input name="mobile" aria-label="Filter by mobile" inputMode="tel" defaultValue={params.mobile} placeholder="Number" className={FILTER_FIELD_CLASS} />
                 </th>
                 <th className="px-2 pt-1 pb-3">
-                  <select name="area" aria-label="Filter by area" defaultValue={params.area ?? ''} className={FIELD_CLASS}>
+                  <select name="area" aria-label="Filter by area" defaultValue={params.area ?? ''} className={FILTER_FIELD_CLASS}>
                     <option value="">All areas</option>
                     {areas.map((a) => (
                       <option key={a} value={a}>
@@ -163,7 +107,7 @@ export default async function CustomersPage({ searchParams }: PageProps) {
                   </select>
                 </th>
                 <th className="px-2 pt-1 pb-3">
-                  <select name="product" aria-label="Filter by daily product" defaultValue={filters.productId ?? ''} className={FIELD_CLASS}>
+                  <select name="product" aria-label="Filter by daily product" defaultValue={filters.productId ?? ''} className={FILTER_FIELD_CLASS}>
                     <option value="">All products</option>
                     {milkTypes.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -173,8 +117,8 @@ export default async function CustomersPage({ searchParams }: PageProps) {
                   </select>
                 </th>
                 <th className="px-2 pt-1 pb-3">
-                  <select name="worker" aria-label="Filter by worker" defaultValue={filters.workerId ?? ''} className={FIELD_CLASS}>
-                    <option value="">All workers</option>
+                  <select name="worker" aria-label="Filter by worker" defaultValue={filters.workerId ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">All</option>
                     <option value="none">None</option>
                     {workers.map((w) => (
                       <option key={w.id} value={w.id}>
@@ -184,14 +128,14 @@ export default async function CustomersPage({ searchParams }: PageProps) {
                   </select>
                 </th>
                 <th className="px-2 pt-1 pb-3">
-                  <select name="due" aria-label="Filter by amount due" defaultValue={filters.due ?? ''} className={FIELD_CLASS}>
+                  <select name="due" aria-label="Filter by amount due" defaultValue={filters.due ?? ''} className={FILTER_FIELD_CLASS}>
                     <option value="">Any</option>
                     <option value="yes">Due</option>
                     <option value="no">No dues</option>
                   </select>
                 </th>
                 <th className="px-2 pt-1 pb-3">
-                  <select name="status" aria-label="Filter by status" defaultValue={filters.status} className={FIELD_CLASS}>
+                  <select name="status" aria-label="Filter by status" defaultValue={filters.status} className={FILTER_FIELD_CLASS}>
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                     <option value="all">All</option>
@@ -257,46 +201,8 @@ export default async function CustomersPage({ searchParams }: PageProps) {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-text-secondary">
-          <label className="flex items-center gap-2">
-            Show
-            <select
-              name="per"
-              defaultValue={perPage}
-              className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-            >
-              {PAGE_SIZES.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            per page
-          </label>
-          <nav aria-label="Pages" className="flex flex-wrap items-center gap-3 tabular-nums">
-            <span>
-              {total === 0 ? '0' : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, total)}`} of {total}
-            </span>
-            <PageLink href={page > 1 ? href({ page: String(page - 1) }) : null}>Previous</PageLink>
-            <span className="font-medium text-text">
-              Page {page} of {pageCount}
-            </span>
-            <PageLink href={page < pageCount ? href({ page: String(page + 1) }) : null}>Next</PageLink>
-          </nav>
-        </div>
+        <TableFooter {...table} page={page} total={total} />
       </FilterForm>
     </div>
-  );
-}
-
-function PageLink({ href, children }: { href: string | null; children: ReactNode }) {
-  return href ? (
-    <Link href={href} className={buttonClass('secondary')}>
-      {children}
-    </Link>
-  ) : (
-    <span aria-disabled="true" className={`${buttonClass('secondary')} cursor-not-allowed opacity-50`}>
-      {children}
-    </span>
   );
 }
