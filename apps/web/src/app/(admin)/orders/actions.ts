@@ -2,7 +2,6 @@
 
 import { errorMessage, parseQuantityToBaseUnit, upiPayUrl, type PaymentMethod } from '@shreeram/shared';
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 
 import QRCode from 'qrcode';
 
@@ -85,7 +84,7 @@ export async function createOrderAction(
   }
 
   revalidatePath('/orders');
-  redirect('/orders');
+  return { error: null };
 }
 
 export async function updateOrderItemsAction(
