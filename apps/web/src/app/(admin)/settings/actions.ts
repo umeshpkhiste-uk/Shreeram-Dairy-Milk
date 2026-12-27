@@ -39,17 +39,19 @@ export async function createOrderItemAction(
   formData: FormData,
 ): Promise<SettingsActionState> {
   const name = String(formData.get('name') ?? '').trim();
+  const nameMr = String(formData.get('nameMr') ?? '').trim();
   const unit = String(formData.get('unit') ?? '') as ProductUnit;
   const priceRupees = String(formData.get('priceRupees') ?? '');
   const pricePaise = parseRupeesToPaise(priceRupees);
 
   if (name.length < 2) return { error: 'Enter an item name.' };
+  if (nameMr.length === 0) return { error: 'Enter the Marathi name.' };
   if (unit !== 'litre' && unit !== 'kg') return { error: 'Select a unit.' };
   if (pricePaise === null) return { error: 'Enter a valid price, e.g. 55 or 55.50' };
 
   const supabase = await createClient();
   try {
-    await createProduct(supabase, { name, unit, pricePaise });
+    await createProduct(supabase, { name, nameMr, unit, pricePaise });
   } catch (err) {
     return { error: errorMessage(err, 'Failed to add item.') };
   }
@@ -71,6 +73,24 @@ export async function updateOrderItemPriceAction(
     await updateProduct(supabase, productId, { pricePaise });
   } catch (err) {
     return { error: errorMessage(err, 'Failed to update price.') };
+  }
+  revalidatePath('/settings');
+  return { error: null };
+}
+
+export async function updateOrderItemMarathiAction(
+  productId: string,
+  _prevState: SettingsActionState,
+  formData: FormData,
+): Promise<SettingsActionState> {
+  const nameMr = String(formData.get('nameMr') ?? '').trim();
+  if (nameMr.length === 0) return { error: 'Enter the Marathi name.' };
+
+  const supabase = await createClient();
+  try {
+    await updateProduct(supabase, productId, { nameMr });
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to save the Marathi name.') };
   }
   revalidatePath('/settings');
   return { error: null };

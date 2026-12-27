@@ -1,5 +1,6 @@
 import type { Database, PaymentMethod } from '@shreeram/shared';
 
+import { withMarathi } from './milk-types';
 import type { SupabaseServerClient } from './types';
 
 export type OrderRow = Database['public']['Tables']['orders']['Row'];
@@ -36,7 +37,7 @@ async function joinOrders(
       ? supabase.from('customers').select('id, full_name').in('id', customerIds)
       : Promise.resolve({ data: [], error: null }),
     supabase.from('profiles').select('id, full_name').in('id', workerIds),
-    supabase.from('products').select('id, name, unit'),
+    supabase.from('products').select('id, name, name_mr, unit'),
   ]);
   if (itemsRes.error) throw itemsRes.error;
   if (customersRes.error) throw customersRes.error;
@@ -45,7 +46,7 @@ async function joinOrders(
 
   const customerNameById = new Map((customersRes.data ?? []).map((c) => [c.id, c.full_name]));
   const workerNameById = new Map((profilesRes.data ?? []).map((p) => [p.id, p.full_name]));
-  const productById = new Map((productsRes.data ?? []).map((p) => [p.id, p]));
+  const productById = new Map((productsRes.data ?? []).map((p) => [p.id, withMarathi(p)]));
   const itemsByOrderId = new Map<string, OrderItemRow[]>();
   for (const item of itemsRes.data ?? []) {
     const list = itemsByOrderId.get(item.order_id) ?? [];

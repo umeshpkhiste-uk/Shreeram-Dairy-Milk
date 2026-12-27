@@ -11,6 +11,7 @@ import type { ProductRow } from '@/lib/data/products';
 import {
   deleteOrderItemAction,
   setOrderItemActiveAction,
+  updateOrderItemMarathiAction,
   updateOrderItemPriceAction,
   type DeleteOrderItemState,
 } from './actions';
@@ -18,6 +19,10 @@ import {
 export function OrderItemRow({ product }: { product: ProductRow }) {
   const boundUpdatePrice = updateOrderItemPriceAction.bind(null, product.id);
   const [state, formAction, pending] = useActionState(boundUpdatePrice, { error: null });
+  const [mrState, mrFormAction, mrPending] = useActionState(
+    updateOrderItemMarathiAction.bind(null, product.id),
+    { error: null },
+  );
   const [deletePending, startTransition] = useTransition();
   const [deleteResult, setDeleteResult] = useState<DeleteOrderItemState | null>(null);
   // An inline confirm instead of window.confirm — a native confirm() dialog
@@ -39,14 +44,27 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
     <li className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-0">
       <div className="flex items-center gap-2">
         <span className="font-medium text-text">
-          {product.name} ({unitLabel})
+          {product.name}
+          {product.name_mr ? ` (${product.name_mr})` : ''} ({unitLabel})
         </span>
         <Badge label={product.is_active ? 'Active' : 'Inactive'} tone={product.is_active ? 'success' : 'neutral'} />
         <span className="text-sm text-text-secondary">
           Current: {formatPaiseAsRupees(product.price_paise)}/{unitLabel}
         </span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <form action={mrFormAction} className="flex items-center gap-2">
+          <input
+            name="nameMr"
+            lang="mr"
+            defaultValue={product.name_mr ?? ''}
+            placeholder="Marathi name"
+            className="w-36 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text outline-none focus:border-primary"
+          />
+          <PrimaryButton type="submit" disabled={mrPending}>
+            {mrPending ? 'Saving…' : 'Save Marathi'}
+          </PrimaryButton>
+        </form>
         <form action={formAction} className="flex items-center gap-2">
           <input
             name="priceRupees"
@@ -79,6 +97,7 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
         )}
       </div>
       {state.error ? <ErrorText message={state.error} /> : null}
+      {mrState.error ? <ErrorText message={mrState.error} /> : null}
       {deleteResult?.error ? <ErrorText message={deleteResult.error} /> : null}
     </li>
   );

@@ -24,6 +24,16 @@ export function NewOrderItemForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium text-text">
+        Marathi name
+        <input
+          name="nameMr"
+          required
+          lang="mr"
+          placeholder="गाईचे दूध"
+          className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-text">
         Unit
         <select
           name="unit"

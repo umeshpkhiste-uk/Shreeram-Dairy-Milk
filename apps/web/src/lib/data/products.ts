@@ -1,5 +1,6 @@
 import type { Database, ProductUnit } from '@shreeram/shared';
 
+import { withMarathi } from './milk-types';
 import type { SupabaseServerClient } from './types';
 
 export type ProductRow = Database['public']['Tables']['products']['Row'];
@@ -11,7 +12,7 @@ export async function listActiveProducts(supabase: SupabaseServerClient): Promis
     .eq('is_active', true)
     .order('name');
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(withMarathi);
 }
 
 /** Admin-only (see products RLS) — includes inactive products too, for management. */
@@ -23,11 +24,11 @@ export async function listAllProducts(supabase: SupabaseServerClient): Promise<P
 
 export async function createProduct(
   supabase: SupabaseServerClient,
-  input: { name: string; unit: ProductUnit; pricePaise: number },
+  input: { name: string; nameMr: string | null; unit: ProductUnit; pricePaise: number },
 ): Promise<ProductRow> {
   const { data, error } = await supabase
     .from('products')
-    .insert({ name: input.name, unit: input.unit, price_paise: input.pricePaise })
+    .insert({ name: input.name, name_mr: input.nameMr, unit: input.unit, price_paise: input.pricePaise })
     .select('*')
     .single();
   if (error) throw error;
@@ -49,13 +50,14 @@ export async function deleteProduct(supabase: SupabaseServerClient, id: string):
 export async function updateProduct(
   supabase: SupabaseServerClient,
   id: string,
-  input: Partial<{ pricePaise: number; isActive: boolean }>,
+  input: Partial<{ pricePaise: number; isActive: boolean; nameMr: string | null }>,
 ): Promise<ProductRow> {
   const { data, error } = await supabase
     .from('products')
     .update({
       ...(input.pricePaise !== undefined ? { price_paise: input.pricePaise } : {}),
       ...(input.isActive !== undefined ? { is_active: input.isActive } : {}),
+      ...(input.nameMr !== undefined ? { name_mr: input.nameMr } : {}),
     })
     .eq('id', id)
     .select('*')

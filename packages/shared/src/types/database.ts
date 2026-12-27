@@ -89,6 +89,7 @@ export interface Database {
         Row: {
           id: string;
           name: string;
+          name_mr: string | null;
           unit: ProductUnit;
           default_price_paise: number;
           is_active: boolean;
@@ -98,12 +99,14 @@ export interface Database {
         Insert: {
           id?: string;
           name: string;
+          name_mr?: string | null;
           unit?: ProductUnit;
           default_price_paise: number;
           is_active?: boolean;
         };
         Update: Partial<{
           name: string;
+          name_mr?: string | null;
           default_price_paise: number;
           is_active: boolean;
         }>;
@@ -113,6 +116,7 @@ export interface Database {
         Row: {
           id: string;
           name: string;
+          name_mr: string | null;
           unit: ProductUnit;
           price_paise: number;
           is_active: boolean;
@@ -124,12 +128,14 @@ export interface Database {
         Insert: {
           id?: string;
           name: string;
+          name_mr?: string | null;
           unit: ProductUnit;
           price_paise: number;
           is_active?: boolean;
         };
         Update: Partial<{
           name: string;
+          name_mr?: string | null;
           unit: ProductUnit;
           price_paise: number;
           is_active: boolean;
