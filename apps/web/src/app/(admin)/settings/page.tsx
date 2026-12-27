@@ -1,4 +1,4 @@
-import { Card, PageHeader } from '@/components/ui';
+import { Card, PageHeader, Table } from '@/components/ui';
 import { getBusinessSettings } from '@/lib/data/business-settings';
 import { listAllProducts } from '@/lib/data/products';
 import { createClient } from '@/lib/supabase/server';
@@ -35,11 +35,23 @@ export default async function SettingsPage() {
         </p>
         <NewOrderItemForm action={createOrderItemAction} />
         {products.length > 0 ? (
-          <ul className="mt-4">
-            {products.map((p) => (
-              <OrderItemRow key={p.id} product={p} />
-            ))}
-          </ul>
+          <div className="mt-6">
+            <Table>
+              <thead className="bg-surface-muted text-xs font-medium uppercase text-text-secondary">
+                <tr>
+                  <th className="px-4 py-3">Item</th>
+                  <th className="px-4 py-3">Marathi name</th>
+                  <th className="px-4 py-3">Price</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {products.map((p) => (
+                  <OrderItemRow key={p.id} product={p} />
+                ))}
+              </tbody>
+            </Table>
+          </div>
         ) : null}
       </Card>
     </div>

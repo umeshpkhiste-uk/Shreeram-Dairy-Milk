@@ -50,14 +50,13 @@ export async function deleteProduct(supabase: SupabaseServerClient, id: string):
 export async function updateProduct(
   supabase: SupabaseServerClient,
   id: string,
-  input: Partial<{ pricePaise: number; isActive: boolean; nameMr: string | null }>,
+  input: Partial<{ pricePaise: number; isActive: boolean }>,
 ): Promise<ProductRow> {
   const { data, error } = await supabase
     .from('products')
     .update({
       ...(input.pricePaise !== undefined ? { price_paise: input.pricePaise } : {}),
       ...(input.isActive !== undefined ? { is_active: input.isActive } : {}),
-      ...(input.nameMr !== undefined ? { name_mr: input.nameMr } : {}),
     })
     .eq('id', id)
     .select('*')

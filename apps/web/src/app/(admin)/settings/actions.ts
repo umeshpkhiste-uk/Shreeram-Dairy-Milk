@@ -78,24 +78,6 @@ export async function updateOrderItemPriceAction(
   return { error: null };
 }
 
-export async function updateOrderItemMarathiAction(
-  productId: string,
-  _prevState: SettingsActionState,
-  formData: FormData,
-): Promise<SettingsActionState> {
-  const nameMr = String(formData.get('nameMr') ?? '').trim();
-  if (nameMr.length === 0) return { error: 'Enter the Marathi name.' };
-
-  const supabase = await createClient();
-  try {
-    await updateProduct(supabase, productId, { nameMr });
-  } catch (err) {
-    return { error: errorMessage(err, 'Failed to save the Marathi name.') };
-  }
-  revalidatePath('/settings');
-  return { error: null };
-}
-
 export async function setOrderItemActiveAction(
   productId: string,
   isActive: boolean,
