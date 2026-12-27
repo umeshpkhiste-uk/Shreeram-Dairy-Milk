@@ -36,6 +36,65 @@ export async function listCustomers(
   return data ?? [];
 }
 
+export type CustomerListRow = Database['public']['Views']['customer_list']['Row'];
+
+export type CustomerListFilters = {
+  name?: string;
+  mobile?: string;
+  area?: string;
+  productId?: string;
+  /** A worker's id, or 'none' for customers without one. */
+  workerId?: string;
+  due?: 'yes' | 'no';
+  status: CustomerStatus | 'all';
+};
+
+export const CUSTOMER_SORT_COLUMNS = {
+  name: 'full_name',
+  area: 'locality',
+  due: 'due_paise',
+} as const;
+
+const contains = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+
+/** One page of the Customers list, filtered and sorted by the database. */
+export async function listCustomerPage(
+  supabase: SupabaseServerClient,
+  filters: CustomerListFilters,
+  sort: { by: keyof typeof CUSTOMER_SORT_COLUMNS; descending: boolean },
+  { page, perPage }: { page: number; perPage: number },
+): Promise<{ rows: CustomerListRow[]; total: number; page: number }> {
+  let query = supabase.from('customer_list').select('*', { count: 'exact' });
+  if (filters.name) query = query.ilike('full_name', contains(filters.name));
+  if (filters.mobile) query = query.ilike('mobile_number', contains(filters.mobile));
+  if (filters.area) query = query.eq('locality', filters.area);
+  if (filters.productId) query = query.contains('product_ids', [filters.productId]);
+  if (filters.workerId === 'none') query = query.is('assigned_worker_id', null);
+  else if (filters.workerId) query = query.eq('assigned_worker_id', filters.workerId);
+  if (filters.due === 'yes') query = query.gt('due_paise', 0);
+  if (filters.due === 'no') query = query.lte('due_paise', 0);
+  if (filters.status !== 'all') query = query.eq('status', filters.status);
+
+  const from = (page - 1) * perPage;
+  const { data, count, error } = await query
+    .order(CUSTOMER_SORT_COLUMNS[sort.by], { ascending: !sort.descending, nullsFirst: false })
+    .order('full_name')
+    .order('id')
+    .range(from, from + perPage - 1);
+  // Past the last page, e.g. an old link: show the first one.
+  if (error?.code === 'PGRST103' && page > 1) {
+    return listCustomerPage(supabase, filters, sort, { page: 1, perPage });
+  }
+  if (error) throw error;
+  return { rows: data ?? [], total: count ?? 0, page };
+}
+
+export async function listCustomerAreas(supabase: SupabaseServerClient): Promise<string[]> {
+  const { data, error } = await supabase.from('customer_areas').select('locality').order('locality');
+  if (error) throw error;
+  return (data ?? []).map((a) => a.locality);
+}
+
 export async function getCustomer(
   supabase: SupabaseServerClient,
   id: string,

@@ -3,6 +3,8 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
 
+import { SecondaryButton } from './buttons';
+
 /**
  * A page's filters, applied without an Apply button: as soon as a dropdown or
  * date changes, and shortly after typing stops in a text box.
@@ -37,5 +39,25 @@ export function FilterForm({ children, className }: { children: ReactNode; class
     >
       {children}
     </form>
+  );
+}
+
+/** Inside a FilterForm: empties the text boxes and puts each dropdown on its first option. */
+export function ClearFiltersButton({ keep = [] }: { keep?: string[] }) {
+  return (
+    <SecondaryButton
+      type="button"
+      onClick={(e) => {
+        const form = e.currentTarget.form;
+        if (!form) return;
+        for (const field of form.elements) {
+          if (field instanceof HTMLSelectElement && !keep.includes(field.name)) field.selectedIndex = 0;
+          if (field instanceof HTMLInputElement && field.type !== 'hidden') field.value = '';
+        }
+        form.requestSubmit();
+      }}
+    >
+      Clear filters
+    </SecondaryButton>
   );
 }

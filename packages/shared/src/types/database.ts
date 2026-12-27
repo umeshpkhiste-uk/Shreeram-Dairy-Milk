@@ -490,7 +490,29 @@ export interface Database {
         Relationships: [];
       };
     };
-    Views: Record<string, never>;
+    Views: {
+      customer_list: {
+        Row: {
+          id: string;
+          full_name: string;
+          mobile_number: string;
+          locality: string | null;
+          status: CustomerStatus;
+          assigned_worker_id: string | null;
+          milk_type_id: string;
+          default_daily_quantity_ml: number;
+          extra_products: ExtraProduct[];
+          product_ids: string[];
+          /** Unpaid on generated bills; below zero when paid in advance. */
+          due_paise: number;
+        };
+        Relationships: [];
+      };
+      customer_areas: {
+        Row: { locality: string };
+        Relationships: [];
+      };
+    };
     Functions: {
       submit_delivery_event: {
         Args: {
