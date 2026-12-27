@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import {
+  BILL_STATUS_LABEL,
   firstOfMonth,
   formatBillingMonth,
   formatPaiseAsRupees,
@@ -25,7 +26,7 @@ import { createClient } from '@/lib/supabase/server';
 
 import { createDraftBillAction } from './actions';
 
-type PageProps = { searchParams: Promise<{ month?: string; search?: string }> };
+type PageProps = { searchParams: Promise<{ month?: string; search?: string; status?: string }> };
 
 const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
   draft: 'neutral',
@@ -36,12 +37,14 @@ const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger' |
 };
 
 export default async function BillingListPage({ searchParams }: PageProps) {
-  const { month: monthParam, search } = await searchParams;
+  const { month: monthParam, search, status } = await searchParams;
   const month = firstOfMonth(monthParam ?? todayInBusinessTimezone());
   const prevMonth = shiftMonth(month, -1);
   const nextMonth = shiftMonth(month, 1);
   // Month arrows keep the search.
-  const searchQuery = search ? `&search=${encodeURIComponent(search)}` : '';
+  const searchQuery =
+    (search ? `&search=${encodeURIComponent(search)}` : '') +
+    (status ? `&status=${encodeURIComponent(status)}` : '');
 
   const supabase = await createClient();
   const [allCustomers, bills] = await Promise.all([
@@ -50,9 +53,13 @@ export default async function BillingListPage({ searchParams }: PageProps) {
   ]);
   const billByCustomerId = new Map(bills.map((b) => [b.customer_id, b]));
   // An inactive customer may still owe for days before they stopped.
-  const customers = allCustomers.filter(
-    (c) => c.status === 'active' || billByCustomerId.has(c.id) || c.updated_at >= month,
-  );
+  const customers = allCustomers
+    .filter((c) => c.status === 'active' || billByCustomerId.has(c.id) || c.updated_at >= month)
+    .filter((c) => {
+      if (!status) return true;
+      const bill = billByCustomerId.get(c.id);
+      return status === 'none' ? !bill : bill?.status === status;
+    });
 
   return (
     <div>
@@ -78,10 +85,22 @@ export default async function BillingListPage({ searchParams }: PageProps) {
       />
 
       <Card className="mb-6">
-        <form method="get">
+        <form method="get" className="flex flex-wrap items-start gap-3">
           <input type="hidden" name="month" value={month} />
+          <label className="flex flex-col gap-1 text-sm font-medium text-text">
+            Status
+            <select name="status" defaultValue={status ?? ''} className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary">
+              <option value="">Any status</option>
+              <option value="none">No bill yet</option>
+              {Object.entries(BILL_STATUS_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           {/* Apply sits under the search box, right-aligned with it. */}
-          <div className="flex flex-col items-end gap-3">
+          <div className="flex flex-1 flex-col items-end gap-3">
             <label className="flex w-full flex-col gap-1 text-sm font-medium text-text">
               Customer search
               <input
@@ -97,7 +116,7 @@ export default async function BillingListPage({ searchParams }: PageProps) {
       </Card>
 
       {customers.length === 0 ? (
-        <EmptyState title="No customers match this search" />
+        <EmptyState title="No customers match these filters" />
       ) : (
       <Table>
         <thead className="bg-surface-muted text-xs font-medium uppercase text-text-secondary">
