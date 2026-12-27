@@ -1,7 +1,8 @@
 'use client';
 
-import { useActionState } from 'react';
+import { startTransition, useActionState } from 'react';
 
+import { closeDialog } from '@/components/dialog-button';
 import { ErrorText, PrimaryButton } from '@/components/ui';
 import type { RouteRow } from '@/lib/data/workers';
 
@@ -18,10 +19,25 @@ export function NewWorkerForm({
   routes: RouteRow[];
   action: (state: WorkerActionState, formData: FormData) => Promise<WorkerActionState>;
 }) {
-  const [state, formAction, pending] = useActionState(action, { error: null });
+  const [state, formAction, pending] = useActionState(
+    async (previous: WorkerActionState, form: HTMLFormElement) => {
+      const result = await action(previous, new FormData(form));
+      if (!result.error) closeDialog(form);
+      return result;
+    },
+    { error: null },
+  );
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form
+      // Not `action`: React would clear everything typed when it is refused.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        startTransition(() => formAction(form));
+      }}
+      className="flex flex-col gap-4"
+    >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={labelClass}>
           Full name

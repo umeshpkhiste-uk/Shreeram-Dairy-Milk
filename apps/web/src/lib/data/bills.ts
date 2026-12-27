@@ -129,6 +129,16 @@ export async function createDraftBill(
   return data;
 }
 
+/** A draft for every customer without a bill who has something to charge; returns how many. */
+export async function createMissingBills(
+  supabase: SupabaseServerClient,
+  billingMonth: string,
+): Promise<number> {
+  const { data, error } = await supabase.rpc('create_missing_bills', { p_month: billingMonth });
+  if (error) throw error;
+  return data;
+}
+
 export async function addBillAdjustment(
   supabase: SupabaseServerClient,
   billId: string,

@@ -52,7 +52,7 @@ export function ClearFiltersButton({ keep = [] }: { keep?: string[] }) {
         if (!form) return;
         for (const field of form.elements) {
           if (field instanceof HTMLSelectElement && !keep.includes(field.name)) field.selectedIndex = 0;
-          if (field instanceof HTMLInputElement && field.type !== 'hidden') field.value = '';
+          if (field instanceof HTMLInputElement && field.type !== 'hidden' && !keep.includes(field.name)) field.value = '';
         }
         form.requestSubmit();
       }}

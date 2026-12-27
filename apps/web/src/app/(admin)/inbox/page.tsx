@@ -1,9 +1,10 @@
-import { AttentionList } from '@/components/attention-list';
+import { AttentionList, type AttentionParams } from '@/components/attention-list';
 import { EmptyState, PageHeader } from '@/components/ui';
 import { listInboxItems } from '@/lib/data/attention';
 import { createClient } from '@/lib/supabase/server';
 
-export default async function InboxPage() {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<AttentionParams> }) {
+  const params = await searchParams;
   const items = await listInboxItems(await createClient());
 
   return (
@@ -12,7 +13,7 @@ export default async function InboxPage() {
       {items.length === 0 ? (
         <EmptyState title="Nothing waiting" description="There are no payments to check or draft bills." />
       ) : (
-        <AttentionList items={items} />
+        <AttentionList items={items} path="/inbox" params={params} />
       )}
     </div>
   );

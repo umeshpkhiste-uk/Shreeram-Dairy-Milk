@@ -23,12 +23,10 @@ import {
 import { ActionForm } from '@/components/action-form';
 import {
   Badge,
+  buttonClass,
   Card,
   EmptyState,
-  InfoButton,
-  PageHeader,
   PrimaryButton,
-  SecondaryButton,
   WarningButton,
 } from '@/components/ui';
 import { listBillsForCustomer } from '@/lib/data/bills';
@@ -40,6 +38,8 @@ import {
 import { getCustomer } from '@/lib/data/customers';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { createClient } from '@/lib/supabase/server';
+
+import { BackButton } from '../../billing/[id]/back-button';
 
 import { createBillForMonthAction, markSkippedAction, resolveConflictAction } from './actions';
 
@@ -93,7 +93,7 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
   const sp = await searchParams;
   const today = todayInBusinessTimezone();
   const month = sp.month ?? firstOfMonth(today);
-  const day = sp.day ?? null;
+  const day = sp.day ?? (month === firstOfMonth(today) ? today : null);
 
   const supabase = await createClient();
   const [customer, deliveries, bills, milkTypes] = await Promise.all([
@@ -157,33 +157,34 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={customer.full_name}
-        description={`${customer.address} · ${customer.mobile_number}`}
-        actions={
-          <Link href="/deliveries">
-            <SecondaryButton type="button">Back to Deliveries</SecondaryButton>
-          </Link>
-        }
-      />
+      <header className="flex flex-wrap items-start gap-4">
+        <BackButton fallbackHref="/deliveries" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold text-text">{customer.full_name}</h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            {customer.address} · {customer.mobile_number}
+          </p>
+        </div>
+        <Link href={`/customers/${customerId}`} className={buttonClass('info')}>
+          Open customer
+        </Link>
+      </header>
 
+      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <Card>
-        <div className="mx-auto w-full max-w-xs">
+        <div className="mx-auto w-full max-w-sm">
           <div className="mb-3 flex items-center justify-between">
-            <Link href={`?month=${shiftMonth(month, -1)}`}>
-              <SecondaryButton type="button">
-                ‹
-              </SecondaryButton>
+            {/* These replace the address, so Back leaves the calendar instead of stepping through days. */}
+            <Link href={`?month=${shiftMonth(month, -1)}`} replace scroll={false} aria-label="Previous month" className={buttonClass('secondary')}>
+              ‹
             </Link>
             <h2 className="text-sm font-semibold text-text">{monthLabel}</h2>
-            <Link href={`?month=${shiftMonth(month, 1)}`}>
-              <SecondaryButton type="button">
-                ›
-              </SecondaryButton>
+            <Link href={`?month=${shiftMonth(month, 1)}`} replace scroll={false} aria-label="Next month" className={buttonClass('secondary')}>
+              ›
             </Link>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium uppercase tracking-wide text-text-secondary">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-text-secondary">
             {WEEKDAY_LABELS.map((w) => (
               <div key={w} className="py-1">
                 {w}
@@ -203,9 +204,9 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
                   const isSelected = date === day;
                   const isToday = date === today;
                   return (
-                    <Link key={date} href={`?month=${month}&day=${date}`}>
+                    <Link key={date} href={`?month=${month}&day=${date}`} replace scroll={false} aria-label={formatDateWithWeekday(date)}>
                       <div
-                        className={`flex aspect-square items-center justify-center rounded-md border text-xs font-medium transition ${DAY_CELL_CLASS[key]} ${
+                        className={`flex aspect-square items-center justify-center rounded-md border text-sm font-medium transition ${DAY_CELL_CLASS[key]} ${
                           isSelected
                             ? 'ring-2 ring-primary ring-offset-1'
                             : isToday
@@ -222,7 +223,7 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-text-secondary">
+          <div className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-text-secondary">
             <LegendDot className="bg-success-bg" label="Delivered" />
             <LegendDot className="bg-danger-bg" label="Missed" />
             <LegendDot className="bg-warning-bg" label="Partial / customer informed" />
@@ -313,6 +314,21 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
               action={markSkippedAction.bind(null, customerId, day, month)}
               className="flex flex-col gap-2"
             >
+              <h3 className="mt-2 border-t border-border pt-4 font-semibold text-text">Customer said not to deliver?</h3>
+              <label className="flex flex-col gap-1 text-sm font-medium text-text">
+                No delivery until, including that day
+                <input
+                  type="date"
+                  name="until"
+                  required
+                  min={day}
+                  defaultValue={day}
+                  className="w-fit rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+                />
+                <span className="font-normal text-text-secondary">
+                  For a holiday, choose the last day away. These days are not charged.
+                </span>
+              </label>
               <label className="flex flex-col gap-1 text-sm font-medium text-text">
                 Reason (shown to the business, e.g. &ldquo;Customer on vacation till 5th&rdquo;)
                 <input
@@ -332,7 +348,12 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
             </p>
           )}
         </Card>
-      ) : null}
+      ) : (
+        <Card>
+          <p className="text-sm text-text-secondary">Choose a day in the calendar to see what was delivered.</p>
+        </Card>
+      )}
+      </div>
 
       <Card>
         <h2 className="mb-3 text-lg font-semibold text-text">
@@ -366,8 +387,8 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
                 {bill.bill_number} · Total payable {formatPaiseAsRupees(bill.total_payable_paise)}
               </p>
             </div>
-            <Link href={`/billing/${bill.id}`}>
-              <InfoButton type="button">View &amp; share bill (PDF) →</InfoButton>
+            <Link href={`/billing/${bill.id}`} className={buttonClass('info')}>
+              View &amp; share bill (PDF)
             </Link>
           </div>
         ) : (

@@ -1,12 +1,13 @@
 'use client';
 
 import { customerProducts, todayInBusinessTimezone } from '@shreeram/shared';
-import { startTransition, useActionState, type ReactNode } from 'react';
+import { startTransition, useActionState } from 'react';
 
 import type { CustomerRow } from '@/lib/data/customers';
 import type { MilkTypeRow } from '@/lib/data/milk-types';
 import type { WorkerSummary } from '@/lib/data/workers';
 
+import { FormSection } from '@/components/form-section';
 import { ErrorText, PrimaryButton } from '@/components/ui';
 
 import type { CustomerActionState } from './actions';
@@ -30,18 +31,6 @@ const labelClass = 'flex flex-col gap-1 text-sm font-medium text-text';
 
 const NOT_SAVED: CustomerActionState = { error: null };
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-x-8 gap-y-4 border-b border-border py-6 first:pt-0 md:grid-cols-[11rem_minmax(0,1fr)]">
-      <div>
-        <h2 className="font-semibold text-text">{title}</h2>
-        {hint ? <p className="mt-1 text-sm text-text-secondary">{hint}</p> : null}
-      </div>
-      <div className="flex min-w-0 flex-col gap-4">{children}</div>
-    </section>
-  );
-}
-
 export function CustomerForm({
   customer,
   milkTypes,
@@ -64,7 +53,7 @@ export function CustomerForm({
       }}
       className="flex flex-col"
     >
-      <Section title="Contact">
+      <FormSection title="Contact">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className={labelClass}>
             Full name
@@ -85,9 +74,9 @@ export function CustomerForm({
           Email (optional)
           <input name="email" type="email" defaultValue={customer?.email ?? ''} className={inputClass} />
         </label>
-      </Section>
+      </FormSection>
 
-      <Section title="Daily products" hint="What this customer gets every day.">
+      <FormSection title="Daily products" hint="What this customer gets every day.">
         {/* Keyed so the rows follow the saved customer after a save. */}
         <ProductFields
           key={`${productsVersion}${JSON.stringify(products)}`}
@@ -111,9 +100,9 @@ export function CustomerForm({
             </span>
           </label>
         ) : null}
-      </Section>
+      </FormSection>
 
-      <Section title="Delivery">
+      <FormSection title="Delivery">
         <label className={labelClass}>
           Address
           <textarea name="address" required defaultValue={customer?.address} rows={2} className={inputClass} />
@@ -172,9 +161,9 @@ export function CustomerForm({
             className={inputClass}
           />
         </label>
-      </Section>
+      </FormSection>
 
-      <Section title="Billing contact" hint="Optional. Only if someone else pays the bill.">
+      <FormSection title="Billing contact" hint="Optional. Only if someone else pays the bill.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className={labelClass}>
             Name
@@ -202,9 +191,9 @@ export function CustomerForm({
             />
           </label>
         </div>
-      </Section>
+      </FormSection>
 
-      <Section title="Notes">
+      <FormSection title="Notes">
         <textarea
           name="notes"
           aria-label="Notes"
@@ -212,7 +201,7 @@ export function CustomerForm({
           rows={3}
           className={inputClass}
         />
-      </Section>
+      </FormSection>
 
       <div className="flex flex-wrap items-center justify-end gap-3 pt-5">
         {state.error ? <ErrorText message={state.error} /> : null}

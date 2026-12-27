@@ -1,11 +1,12 @@
 import { todayInBusinessTimezone } from '@shreeram/shared';
 
-import { AttentionList } from '@/components/attention-list';
+import { AttentionList, type AttentionParams } from '@/components/attention-list';
 import { EmptyState, PageHeader } from '@/components/ui';
 import { listNotificationItems } from '@/lib/data/attention';
 import { createClient } from '@/lib/supabase/server';
 
-export default async function NotificationsPage() {
+export default async function NotificationsPage({ searchParams }: { searchParams: Promise<AttentionParams> }) {
+  const params = await searchParams;
   const items = await listNotificationItems(await createClient(), todayInBusinessTimezone());
 
   return (
@@ -17,7 +18,7 @@ export default async function NotificationsPage() {
       {items.length === 0 ? (
         <EmptyState title="All clear" description="Nothing needs your attention." />
       ) : (
-        <AttentionList items={items} />
+        <AttentionList items={items} path="/notifications" params={params} />
       )}
     </div>
   );

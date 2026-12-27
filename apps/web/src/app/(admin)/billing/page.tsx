@@ -4,20 +4,19 @@ import {
   BILL_STATUS_LABEL,
   BILL_STATUS_TONE,
   firstOfMonth,
-  formatBillingMonth,
   formatPaiseAsRupees,
   parseRupeesToPaise,
-  shiftMonth,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
-import { FILTER_FIELD_CLASS, readTableState, SortHeading, TableFooter } from '@/components/data-table';
+import { FILTER_FIELD_CLASS, MonthSwitcher, readTableState, SortHeading, TableFooter, Totals } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
 import { BILLING_SORT_COLUMNS, getBillingMonthTotals, listBillingPage } from '@/lib/data/bills';
 import { createClient } from '@/lib/supabase/server';
 
 import { CreateBillButton } from './create-bill-button';
+import { CreateMissingBillsButton } from './create-missing-bills-button';
 
 const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
 const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
@@ -50,37 +49,18 @@ export default async function BillingListPage({ searchParams }: PageProps) {
       <PageHeader
         title="Billing"
         actions={
-          <div className="flex items-center gap-2">
-            {month === thisMonth ? null : (
-              <Link href={table.href({ month: thisMonth })} className={buttonClass('secondary')}>
-                This month
-              </Link>
-            )}
-            <Link
-              href={table.href({ month: shiftMonth(month, -1) })}
-              aria-label="Previous month"
-              className={buttonClass('secondary')}
-            >
-              ‹
-            </Link>
-            <span className="min-w-32 text-center text-sm font-medium text-text">{formatBillingMonth(month)}</span>
-            <Link
-              href={table.href({ month: shiftMonth(month, 1) })}
-              aria-label="Next month"
-              className={buttonClass('secondary')}
-            >
-              ›
-            </Link>
-          </div>
+          <MonthSwitcher month={month} thisMonth={thisMonth} hrefFor={(m) => table.href({ month: m })} />
         }
       />
 
-      <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm md:grid-cols-4">
-        <Total label="Customers billed" value={`${totals.billed_customers} of ${totals.customers}`} />
-        <Total label="Charged this month" value={formatPaiseAsRupees(totals.charges_paise)} />
-        <Total label="Received" value={formatPaiseAsRupees(totals.paid_paise)} />
-        <Total label="Due, with earlier balance" value={formatPaiseAsRupees(totals.due_paise)} />
-      </dl>
+      <Totals
+        items={[
+          { label: 'Customers billed', value: `${totals.billed_customers} of ${totals.customers}` },
+          { label: 'Charged this month', value: formatPaiseAsRupees(totals.charges_paise) },
+          { label: 'Received', value: formatPaiseAsRupees(totals.paid_paise) },
+          { label: 'Due, with earlier balance', value: formatPaiseAsRupees(totals.due_paise) },
+        ]}
+      />
 
       <FilterForm className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
         <input type="hidden" name="month" value={month} />
@@ -92,14 +72,19 @@ export default async function BillingListPage({ searchParams }: PageProps) {
             {total === 1 ? 'customer' : 'customers'}
             {filtered ? ' found' : ''}
           </p>
-          {filtered ? (
-            <ClearFiltersButton keep={['per']} />
-          ) : withoutBill > 0 ? (
-            // A full load, so the Status box below shows the choice too.
-            <a href={table.href({ month, status: 'none' })} className={buttonClass('secondary')}>
-              Show {withoutBill} without a bill
-            </a>
-          ) : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            {month <= thisMonth ? (
+              <CreateMissingBillsButton key={month} month={month} count={withoutBill} monthOver={month < thisMonth} />
+            ) : null}
+            {filtered ? (
+              <ClearFiltersButton keep={['per']} />
+            ) : withoutBill > 0 ? (
+              // A full load, so the Status box below shows the choice too.
+              <a href={table.href({ month, status: 'none' })} className={buttonClass('secondary')}>
+                Show {withoutBill} without a bill
+              </a>
+            ) : null}
+          </div>
         </div>
 
         <div className="overflow-x-auto border-y border-border">
@@ -223,15 +208,6 @@ export default async function BillingListPage({ searchParams }: PageProps) {
 
         <TableFooter {...table} page={page} total={total} />
       </FilterForm>
-    </div>
-  );
-}
-
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-sm text-text-secondary">{label}</dt>
-      <dd className="mt-0.5 text-lg font-semibold text-text tabular-nums">{value}</dd>
     </div>
   );
 }

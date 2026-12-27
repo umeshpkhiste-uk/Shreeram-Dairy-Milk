@@ -1,6 +1,7 @@
-import type { Database, PaymentMethod } from '@shreeram/shared';
+import { shiftMonth, type Database, type PaymentMethod } from '@shreeram/shared';
 
 import type { MonthlyBillRow, PaymentRow } from './bills';
+import { contains } from './customers';
 import type { SupabaseServerClient } from './types';
 
 export type PaymentClaimRow = Database['public']['Tables']['payment_claims']['Row'];
@@ -95,16 +96,60 @@ export async function resolvePaymentClaim(
   if (error) throw error;
 }
 
-/** `received` (the default) leaves out undone payments; `undone` shows only those. */
-export async function listRecentPayments(
+export type PaymentListRow = Database['public']['Views']['payment_list']['Row'];
+
+export type PaymentListFilters = {
+  /** First day of the month, or null for every month. */
+  month: string | null;
+  name?: string;
+  bill?: string;
+  reference?: string;
+  method?: PaymentMethod;
+  minAmountPaise?: number | null;
+  status: 'received' | 'undone' | 'all';
+};
+
+export const PAYMENT_SORT_COLUMNS = {
+  date: 'payment_date',
+  name: 'full_name',
+  amount: 'amount_paise',
+} as const;
+
+/** One page of the Payments list, filtered and sorted by the database. */
+export async function listPaymentPage(
   supabase: SupabaseServerClient,
-  limit = 50,
-  status: 'received' | 'undone' | 'all' = 'received',
-): Promise<PaymentRow[]> {
-  let query = supabase.from('payments').select('*');
-  if (status === 'received') query = query.is('voided_at', null);
-  if (status === 'undone') query = query.not('voided_at', 'is', null);
-  const { data, error } = await query.order('created_at', { ascending: false }).limit(limit);
+  filters: PaymentListFilters,
+  sort: { by: keyof typeof PAYMENT_SORT_COLUMNS; descending: boolean },
+  { page, perPage }: { page: number; perPage: number },
+): Promise<{ rows: PaymentListRow[]; total: number; page: number }> {
+  let query = supabase.from('payment_list').select('*', { count: 'exact' });
+  if (filters.month) {
+    query = query.gte('payment_date', filters.month).lt('payment_date', shiftMonth(filters.month, 1));
+  }
+  if (filters.name) query = query.ilike('full_name', contains(filters.name));
+  if (filters.bill) query = query.ilike('bill_number', contains(filters.bill));
+  if (filters.reference) query = query.ilike('transaction_reference', contains(filters.reference));
+  if (filters.method) query = query.eq('method', filters.method);
+  if (filters.minAmountPaise) query = query.gte('amount_paise', filters.minAmountPaise);
+  if (filters.status !== 'all') query = query.eq('undone', filters.status === 'undone');
+
+  const from = (page - 1) * perPage;
+  const { data, count, error } = await query
+    .order(PAYMENT_SORT_COLUMNS[sort.by], { ascending: !sort.descending })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .range(from, from + perPage - 1);
+  // Past the last page, e.g. an old link: show the first one.
+  if (error?.code === 'PGRST103' && page > 1) {
+    return listPaymentPage(supabase, filters, sort, { page: 1, perPage });
+  }
+  if (error) throw error;
+  return { rows: data ?? [], total: count ?? 0, page };
+}
+
+/** Received in a month (every month when null), by method; undone payments left out. */
+export async function getPaymentTotals(supabase: SupabaseServerClient, month: string | null) {
+  const { data, error } = await supabase.rpc('payment_totals', { p_month: month });
   if (error) throw error;
   return data ?? [];
 }

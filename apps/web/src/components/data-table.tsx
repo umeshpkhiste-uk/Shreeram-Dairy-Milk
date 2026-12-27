@@ -1,3 +1,4 @@
+import { formatBillingMonth, shiftMonth } from '@shreeram/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -18,7 +19,7 @@ export function readTableState<K extends string>(
   path: string,
   params: Params,
   sortKeys: Record<K, unknown>,
-  defaultSort: K,
+  defaultSort: NoInfer<K>,
 ) {
   const sortParam = params.sort ?? '';
   const sortName = sortParam.replace(/^-/, '');
@@ -41,6 +42,136 @@ export function readTableState<K extends string>(
 }
 
 type TableState = ReturnType<typeof readTableState<string>>;
+
+/** Sorts and pages a list that is already loaded whole. */
+export function pageOf<T>(
+  rows: T[],
+  { sort, page, perPage }: Pick<TableState, 'sort' | 'page' | 'perPage'>,
+  valueOf: (row: T) => string | number,
+) {
+  const sorted = rows.toSorted((a, b) => {
+    const [x, y] = [valueOf(a), valueOf(b)];
+    const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+    return sort.descending ? -order : order;
+  });
+  // Past the last page, e.g. an old link: show the first one.
+  const shown = (page - 1) * perPage < rows.length ? page : 1;
+  return { rows: sorted.slice((shown - 1) * perPage, shown * perPage), total: rows.length, page: shown };
+}
+
+/** Whether `text` contains what was typed in a filter box; an empty box matches everything. */
+export const matches = (text: string | null, typed: string | undefined) =>
+  !typed || (text ?? '').toLowerCase().includes(typed.toLowerCase());
+
+export type Column = {
+  label: string;
+  /** Share of the table's width, in percent. */
+  width: number;
+  sortBy?: string;
+  descendingFirst?: boolean;
+  /** The filter box under the heading; use FILTER_FIELD_CLASS. */
+  filter?: ReactNode;
+  hideLabel?: boolean;
+};
+
+/** A list's table, with a filter under each heading. Goes inside the list's FilterForm. */
+export function ListTable({
+  table,
+  columns,
+  empty,
+  children,
+}: {
+  table: Pick<TableState, 'sort' | 'href'>;
+  columns: Column[];
+  /** Said instead of rows when there are none. */
+  empty: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <div className="overflow-x-auto border-y border-border">
+      <table className="w-full min-w-[56rem] table-fixed text-left text-sm">
+        <colgroup>
+          {columns.map((c) => (
+            <col key={c.label} style={{ width: `${c.width}%` }} />
+          ))}
+        </colgroup>
+        <thead className="bg-surface-muted text-text-secondary">
+          <tr className="text-xs font-medium uppercase">
+            {columns.map((c) =>
+              c.sortBy ? (
+                <SortHeading key={c.label} table={table} by={c.sortBy} label={c.label} descendingFirst={c.descendingFirst} />
+              ) : (
+                <th key={c.label} className="px-2 pt-3 pb-1">
+                  {c.hideLabel ? <span className="sr-only">{c.label}</span> : c.label}
+                </th>
+              ),
+            )}
+          </tr>
+          <tr className="border-b border-border">
+            {columns.map((c) => (
+              <td key={c.label} className="px-2 pt-1 pb-3">
+                {c.filter}
+              </td>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {empty ? (
+            <tr>
+              <td colSpan={columns.length} className="px-4 py-12 text-center font-medium text-text">
+                {empty}
+              </td>
+            </tr>
+          ) : (
+            children
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Previous month, its name, next month. */
+export function MonthSwitcher({
+  month,
+  thisMonth,
+  hrefFor,
+}: {
+  month: string;
+  thisMonth: string;
+  hrefFor: (month: string) => string;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      {month === thisMonth ? null : (
+        <Link href={hrefFor(thisMonth)} className={buttonClass('secondary')}>
+          This month
+        </Link>
+      )}
+      <Link href={hrefFor(shiftMonth(month, -1))} aria-label="Previous month" className={buttonClass('secondary')}>
+        ‹
+      </Link>
+      <span className="min-w-32 text-center text-sm font-medium text-text">{formatBillingMonth(month)}</span>
+      <Link href={hrefFor(shiftMonth(month, 1))} aria-label="Next month" className={buttonClass('secondary')}>
+        ›
+      </Link>
+    </div>
+  );
+}
+
+/** The figures above a list. */
+export function Totals({ items }: { items: { label: string; value: string }[] }) {
+  return (
+    <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm md:grid-cols-4">
+      {items.map(({ label, value }) => (
+        <div key={label}>
+          <dt className="text-sm text-text-secondary">{label}</dt>
+          <dd className="mt-0.5 text-lg font-semibold text-text tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** A column heading that sorts; clicking it again reverses the order. */
 export function SortHeading({

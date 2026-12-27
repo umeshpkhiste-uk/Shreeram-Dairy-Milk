@@ -491,6 +491,22 @@ export interface Database {
       };
     };
     Views: {
+      payment_list: {
+        Row: {
+          id: string;
+          bill_id: string;
+          customer_id: string;
+          full_name: string;
+          bill_number: string;
+          amount_paise: number;
+          method: PaymentMethod;
+          transaction_reference: string | null;
+          payment_date: string;
+          created_at: string;
+          undone: boolean;
+        };
+        Relationships: [];
+      };
       customer_list: {
         Row: {
           id: string;
@@ -587,6 +603,15 @@ export interface Database {
           paid_paise: number;
           due_paise: number;
         }[];
+      };
+      create_missing_bills: {
+        Args: { p_month: string };
+        Returns: number;
+      };
+      payment_totals: {
+        /** Every month when null. */
+        Args: { p_month: string | null };
+        Returns: { method: PaymentMethod; payments: number; amount_paise: number }[];
       };
       delete_bill: {
         Args: { p_bill_id: string };

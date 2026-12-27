@@ -17,6 +17,7 @@ import {
   cancelDraftBill,
   deleteBill,
   createDraftBill,
+  createMissingBills,
   generateBill,
   getBillDocument,
   getBillWithDetails,
@@ -45,6 +46,20 @@ export async function createDraftBillAction(
   }
   revalidatePath('/billing');
   redirect(`/billing/${billId}`);
+}
+
+export async function createMissingBillsAction(
+  billingMonth: string,
+): Promise<{ error: string | null; created: number | null }> {
+  const supabase = await createClient();
+  let created: number;
+  try {
+    created = await createMissingBills(supabase, billingMonth);
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to create the bills.'), created: null };
+  }
+  revalidatePath('/billing');
+  return { error: null, created };
 }
 
 export async function acknowledgeBillFlagAction(billId: string): Promise<ActionState> {
