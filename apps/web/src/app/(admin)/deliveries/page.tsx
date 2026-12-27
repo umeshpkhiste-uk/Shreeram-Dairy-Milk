@@ -2,7 +2,8 @@ import Link from 'next/link';
 
 import { firstOfMonth, formatDate, formatQuantity, todayInBusinessTimezone } from '@shreeram/shared';
 
-import { Badge, Card, EmptyState, InfoButton, PageHeader, Table, buttonClass } from '@/components/ui';
+import { FilterForm } from '@/components/filter-form';
+import { Badge, Card, EmptyState, PageHeader, Table, buttonClass } from '@/components/ui';
 import { listDailyDeliveryReport } from '@/lib/data/deliveries';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listRoutes, listWorkers } from '@/lib/data/workers';
@@ -66,7 +67,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
       />
 
       <Card className="mb-6">
-        <form className="flex flex-wrap items-start gap-3" method="get">
+        <FilterForm className="flex flex-wrap items-start gap-3">
           <label className="flex flex-col gap-1 text-sm font-medium text-text">
             Date
             <input
@@ -121,19 +122,15 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
               <option value="no_record">No record yet</option>
             </select>
           </label>
-          {/* Apply sits under the search box, right-aligned with it. */}
-          <div className="flex flex-1 flex-col items-end gap-3">
-            <label className="flex w-full flex-col gap-1 text-sm font-medium text-text">
-              Customer search
-              <input
-                name="search"
-                defaultValue={sp.search ?? ''}
-                className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-              />
-            </label>
-            <InfoButton type="submit">Apply</InfoButton>
-          </div>
-        </form>
+          <label className="flex flex-1 flex-col gap-1 text-sm font-medium text-text">
+            Customer search
+            <input
+              name="search"
+              defaultValue={sp.search ?? ''}
+              className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+            />
+          </label>
+        </FilterForm>
       </Card>
 
       {rows.length === 0 ? (

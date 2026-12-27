@@ -2,19 +2,37 @@ import Link from 'next/link';
 
 import { formatDate, formatPaiseAsRupees } from '@shreeram/shared';
 
-import { buttonClass, EmptyState, PageHeader, Table } from '@/components/ui';
+import { FilterForm } from '@/components/filter-form';
+import { buttonClass, Card, EmptyState, PageHeader, Table } from '@/components/ui';
 import { listRecentPayments } from '@/lib/data/payments';
 import { createClient } from '@/lib/supabase/server';
 
-export default async function PaymentsPage() {
+type PageProps = { searchParams: Promise<{ status?: string }> };
+
+export default async function PaymentsPage({ searchParams }: PageProps) {
+  const { status: statusParam } = await searchParams;
+  const status = statusParam === 'undone' || statusParam === 'all' ? statusParam : 'received';
   const supabase = await createClient();
-  const payments = await listRecentPayments(supabase, 100);
+  const payments = await listRecentPayments(supabase, 100, status);
 
   return (
     <div>
       <PageHeader title="Payments" description="The 100 most recently recorded payments, across all customers." />
+      <Card className="mb-6">
+        <FilterForm className="flex flex-wrap items-start gap-3">
+          <label className="flex flex-col gap-1 text-sm font-medium text-text">
+            Status
+            <select name="status" defaultValue={status} className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary">
+              <option value="received">Received</option>
+              <option value="undone">Undone</option>
+              <option value="all">All</option>
+            </select>
+          </label>
+        </FilterForm>
+      </Card>
+
       {payments.length === 0 ? (
-        <EmptyState title="No payments recorded yet" />
+        <EmptyState title="No payments match this filter" />
       ) : (
         <Table>
           <thead className="bg-surface-muted text-xs font-medium uppercase text-text-secondary">
@@ -32,7 +50,10 @@ export default async function PaymentsPage() {
                 <td className="px-4 py-3">{formatDate(p.payment_date)}</td>
                 <td className="px-4 py-3 text-text-secondary">{p.method}</td>
                 <td className="px-4 py-3 text-text-secondary">{p.transaction_reference ?? '—'}</td>
-                <td className="px-4 py-3">{formatPaiseAsRupees(p.amount_paise)}</td>
+                <td className="px-4 py-3">
+                  {formatPaiseAsRupees(p.amount_paise)}
+                  {p.voided_at ? ' (undone)' : ''}
+                </td>
                 <td className="px-4 py-3">
                   <Link href={`/billing/${p.bill_id}`} className={`inline-block ${buttonClass('info')}`}>
                     View bill

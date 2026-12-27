@@ -95,16 +95,16 @@ export async function resolvePaymentClaim(
   if (error) throw error;
 }
 
+/** `received` (the default) leaves out undone payments; `undone` shows only those. */
 export async function listRecentPayments(
   supabase: SupabaseServerClient,
   limit = 50,
+  status: 'received' | 'undone' | 'all' = 'received',
 ): Promise<PaymentRow[]> {
-  const { data, error } = await supabase
-    .from('payments')
-    .select('*')
-    .is('voided_at', null)
-    .order('created_at', { ascending: false })
-    .limit(limit);
+  let query = supabase.from('payments').select('*');
+  if (status === 'received') query = query.is('voided_at', null);
+  if (status === 'undone') query = query.not('voided_at', 'is', null);
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(limit);
   if (error) throw error;
   return data ?? [];
 }

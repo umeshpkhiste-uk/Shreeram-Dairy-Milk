@@ -10,12 +10,12 @@ import {
 } from '@shreeram/shared';
 
 import { ActionForm } from '@/components/action-form';
+import { FilterForm } from '@/components/filter-form';
 import {
   Badge,
   buttonClass,
   Card,
   EmptyState,
-  InfoButton,
   PageHeader,
   PrimaryButton,
   Table,
@@ -85,7 +85,7 @@ export default async function BillingListPage({ searchParams }: PageProps) {
       />
 
       <Card className="mb-6">
-        <form method="get" className="flex flex-wrap items-start gap-3">
+        <FilterForm className="flex flex-wrap items-start gap-3">
           <input type="hidden" name="month" value={month} />
           <label className="flex flex-col gap-1 text-sm font-medium text-text">
             Status
@@ -99,20 +99,16 @@ export default async function BillingListPage({ searchParams }: PageProps) {
               ))}
             </select>
           </label>
-          {/* Apply sits under the search box, right-aligned with it. */}
-          <div className="flex flex-1 flex-col items-end gap-3">
-            <label className="flex w-full flex-col gap-1 text-sm font-medium text-text">
-              Customer search
-              <input
-                name="search"
-                defaultValue={search ?? ''}
-                placeholder="Name or mobile number"
-                className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-              />
-            </label>
-            <InfoButton type="submit">Apply</InfoButton>
-          </div>
-        </form>
+          <label className="flex flex-1 flex-col gap-1 text-sm font-medium text-text">
+            Customer search
+            <input
+              name="search"
+              defaultValue={search ?? ''}
+              placeholder="Name or mobile number"
+              className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+            />
+          </label>
+        </FilterForm>
       </Card>
 
       {customers.length === 0 ? (
