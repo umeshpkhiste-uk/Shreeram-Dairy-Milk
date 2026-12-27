@@ -604,6 +604,10 @@ export interface Database {
           due_paise: number;
         }[];
       };
+      generate_all_drafts: {
+        Args: { p_month: string };
+        Returns: number;
+      };
       create_missing_bills: {
         Args: { p_month: string };
         Returns: number;

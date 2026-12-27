@@ -18,6 +18,7 @@ import {
   deleteBill,
   createDraftBill,
   createMissingBills,
+  generateAllDrafts,
   generateBill,
   getBillDocument,
   getBillWithDetails,
@@ -48,18 +49,30 @@ export async function createDraftBillAction(
   redirect(`/billing/${billId}`);
 }
 
-export async function createMissingBillsAction(
-  billingMonth: string,
-): Promise<{ error: string | null; created: number | null }> {
+export type BulkBillState = { error: string | null; count: number | null };
+
+export async function createMissingBillsAction(billingMonth: string): Promise<BulkBillState> {
   const supabase = await createClient();
-  let created: number;
+  let count: number;
   try {
-    created = await createMissingBills(supabase, billingMonth);
+    count = await createMissingBills(supabase, billingMonth);
   } catch (err) {
-    return { error: errorMessage(err, 'Failed to create the bills.'), created: null };
+    return { error: errorMessage(err, 'Failed to create the bills.'), count: null };
   }
   revalidatePath('/billing');
-  return { error: null, created };
+  return { error: null, count };
+}
+
+export async function generateAllDraftsAction(billingMonth: string): Promise<BulkBillState> {
+  const supabase = await createClient();
+  let count: number;
+  try {
+    count = await generateAllDrafts(supabase, billingMonth);
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to generate the bills.'), count: null };
+  }
+  revalidatePath('/billing');
+  return { error: null, count };
 }
 
 export async function acknowledgeBillFlagAction(billId: string): Promise<ActionState> {

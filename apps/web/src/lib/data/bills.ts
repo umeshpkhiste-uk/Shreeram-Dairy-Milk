@@ -139,6 +139,26 @@ export async function createMissingBills(
   return data;
 }
 
+export async function countDrafts(supabase: SupabaseServerClient, billingMonth: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('monthly_bills')
+    .select('id', { count: 'exact', head: true })
+    .eq('billing_month', billingMonth)
+    .eq('status', 'draft');
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** Generates every draft of the month; returns how many. */
+export async function generateAllDrafts(
+  supabase: SupabaseServerClient,
+  billingMonth: string,
+): Promise<number> {
+  const { data, error } = await supabase.rpc('generate_all_drafts', { p_month: billingMonth });
+  if (error) throw error;
+  return data;
+}
+
 export async function addBillAdjustment(
   supabase: SupabaseServerClient,
   billId: string,
