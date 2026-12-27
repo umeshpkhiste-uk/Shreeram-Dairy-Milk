@@ -116,6 +116,12 @@ export async function cancelDraftBill(
   if (error) throw error;
 }
 
+/** Removes any bill outright, with its payments. */
+export async function deleteBill(supabase: SupabaseServerClient, billId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_bill', { p_bill_id: billId });
+  if (error) throw error;
+}
+
 /** Finished months from `from` on with something to charge and no bill. */
 export async function listUnbilledMonths(
   supabase: SupabaseServerClient,

@@ -15,6 +15,7 @@ import {
   acknowledgeBillFlag,
   addBillAdjustment,
   cancelDraftBill,
+  deleteBill,
   createDraftBill,
   generateBill,
   getBillDocument,
@@ -114,6 +115,19 @@ export async function cancelBillAction(billId: string, billingMonth: string): Pr
   revalidatePath('/billing');
   // Replace, so Back doesn't return to the removed bill's page.
   redirect(`/billing?month=${billingMonth}`, RedirectType.replace);
+}
+
+export async function deleteBillAction(billId: string): Promise<ActionState> {
+  const supabase = await createClient();
+  try {
+    await deleteBill(supabase, billId);
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to delete the bill.') };
+  }
+  revalidatePath('/payments');
+  revalidatePath('/reports');
+  revalidatePath('/billing');
+  return { error: null };
 }
 
 export async function addAdjustmentAction(

@@ -7,6 +7,8 @@ import { buttonClass, Card, EmptyState, PageHeader, Table } from '@/components/u
 import { listRecentPayments } from '@/lib/data/payments';
 import { createClient } from '@/lib/supabase/server';
 
+import { DeleteBillButton } from '../billing/delete-bill-button';
+
 type PageProps = { searchParams: Promise<{ status?: string }> };
 
 export default async function PaymentsPage({ searchParams }: PageProps) {
@@ -55,9 +57,12 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
                   {p.voided_at ? ' (undone)' : ''}
                 </td>
                 <td className="px-4 py-3">
-                  <Link href={`/billing/${p.bill_id}`} className={`inline-block ${buttonClass('info')}`}>
-                    View bill
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    <Link href={`/billing/${p.bill_id}`} className={`inline-block ${buttonClass('info')}`}>
+                      View bill
+                    </Link>
+                    <DeleteBillButton billId={p.bill_id} />
+                  </div>
                 </td>
               </tr>
             ))}

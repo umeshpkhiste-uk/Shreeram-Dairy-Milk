@@ -13,6 +13,8 @@ import { listCustomers } from '@/lib/data/customers';
 import { listPaymentsForBillIds } from '@/lib/data/payments';
 import { createClient } from '@/lib/supabase/server';
 
+import { DeleteBillButton } from '../billing/delete-bill-button';
+
 import { buildBillingSummaryRows, sumBillingSummaryTotals } from './billing-summary';
 
 type PageProps = { searchParams: Promise<{ month?: string }> };
@@ -82,6 +84,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
               <th className="px-4 py-3">Billed this month</th>
               <th className="px-4 py-3">Paid</th>
               <th className="px-4 py-3">Outstanding</th>
+              <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -93,6 +96,9 @@ export default async function ReportsPage({ searchParams }: PageProps) {
                 <td className="px-4 py-3">{formatPaiseAsRupees(r.billedPaise)}</td>
                 <td className="px-4 py-3">{formatPaiseAsRupees(r.paidPaise)}</td>
                 <td className="px-4 py-3">{formatPaiseAsRupees(r.outstandingPaise)}</td>
+                <td className="px-4 py-3 text-right">
+                  <DeleteBillButton billId={r.billId} billNumber={r.billNumber} />
+                </td>
               </tr>
             ))}
           </tbody>
