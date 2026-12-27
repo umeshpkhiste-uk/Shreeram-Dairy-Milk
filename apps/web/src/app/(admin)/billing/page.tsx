@@ -9,14 +9,23 @@ import {
 } from '@shreeram/shared';
 
 import { ActionForm } from '@/components/action-form';
-import { Badge, buttonClass, PageHeader, PrimaryButton, Table } from '@/components/ui';
+import {
+  Badge,
+  buttonClass,
+  Card,
+  EmptyState,
+  InfoButton,
+  PageHeader,
+  PrimaryButton,
+  Table,
+} from '@/components/ui';
 import { listBillsForMonth } from '@/lib/data/bills';
 import { listCustomers } from '@/lib/data/customers';
 import { createClient } from '@/lib/supabase/server';
 
 import { createDraftBillAction } from './actions';
 
-type PageProps = { searchParams: Promise<{ month?: string }> };
+type PageProps = { searchParams: Promise<{ month?: string; search?: string }> };
 
 const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
   draft: 'neutral',
@@ -27,14 +36,16 @@ const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger' |
 };
 
 export default async function BillingListPage({ searchParams }: PageProps) {
-  const { month: monthParam } = await searchParams;
+  const { month: monthParam, search } = await searchParams;
   const month = firstOfMonth(monthParam ?? todayInBusinessTimezone());
   const prevMonth = shiftMonth(month, -1);
   const nextMonth = shiftMonth(month, 1);
+  // Month arrows keep the search.
+  const searchQuery = search ? `&search=${encodeURIComponent(search)}` : '';
 
   const supabase = await createClient();
   const [allCustomers, bills] = await Promise.all([
-    listCustomers(supabase, { status: 'all' }),
+    listCustomers(supabase, { status: 'all', search }),
     listBillsForMonth(supabase, month),
   ]);
   const billByCustomerId = new Map(bills.map((b) => [b.customer_id, b]));
@@ -50,14 +61,14 @@ export default async function BillingListPage({ searchParams }: PageProps) {
         actions={
           <div className="flex items-center gap-2">
             <Link
-              href={`/billing?month=${prevMonth}`}
+              href={`/billing?month=${prevMonth}${searchQuery}`}
               className={buttonClass('secondary')}
             >
               ‹
             </Link>
             <span className="px-2 text-sm font-medium text-text">{formatBillingMonth(month)}</span>
             <Link
-              href={`/billing?month=${nextMonth}`}
+              href={`/billing?month=${nextMonth}${searchQuery}`}
               className={buttonClass('secondary')}
             >
               ›
@@ -66,6 +77,28 @@ export default async function BillingListPage({ searchParams }: PageProps) {
         }
       />
 
+      <Card className="mb-6">
+        <form method="get">
+          <input type="hidden" name="month" value={month} />
+          {/* Apply sits under the search box, right-aligned with it. */}
+          <div className="flex flex-col items-end gap-3">
+            <label className="flex w-full flex-col gap-1 text-sm font-medium text-text">
+              Customer search
+              <input
+                name="search"
+                defaultValue={search ?? ''}
+                placeholder="Name or mobile number"
+                className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+              />
+            </label>
+            <InfoButton type="submit">Apply</InfoButton>
+          </div>
+        </form>
+      </Card>
+
+      {customers.length === 0 ? (
+        <EmptyState title="No customers match this search" />
+      ) : (
       <Table>
         <thead className="bg-surface-muted text-xs font-medium uppercase text-text-secondary">
           <tr>
@@ -115,6 +148,7 @@ export default async function BillingListPage({ searchParams }: PageProps) {
           })}
         </tbody>
       </Table>
+      )}
     </div>
   );
 }
