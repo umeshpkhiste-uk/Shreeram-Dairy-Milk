@@ -116,6 +116,8 @@ export interface Database {
           unit: ProductUnit;
           price_paise: number;
           is_active: boolean;
+          /** The daily product type this item also is; set by the products_link_milk_type trigger. */
+          milk_type_id: string | null;
           created_at: string;
           updated_at: string;
         };
