@@ -27,24 +27,40 @@ import { OrderItemsEditor } from './order-items-editor';
 type Product = { id: string; name: string; unit: 'litre' | 'kg' };
 type SelectOption = { id: string; label: string };
 
+/** The order's buttons stay folded away until needed, so the list stays short. */
+export function OrderActions(props: OrderActionsProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <div className="flex justify-end">
+        <SecondaryButton type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Hide options' : 'Manage order'}
+        </SecondaryButton>
+      </div>
+      {open ? <OrderActionPanels {...props} /> : null}
+    </div>
+  );
+}
+
 type Panel = 'payment' | 'worker' | 'reschedule' | 'update' | 'cancel' | null;
 
-
-export function OrderActions({
-  orderId,
-  paymentStatus,
-  paymentMethod,
-  products,
-  workers,
-  currentQuantitiesBaseUnit,
-}: {
+type OrderActionsProps = {
   orderId: string;
   paymentStatus: 'unpaid' | 'paid';
   paymentMethod: PaymentMethod | null;
   products: Product[];
   workers: SelectOption[];
   currentQuantitiesBaseUnit: Record<string, number>;
-}) {
+};
+
+function OrderActionPanels({
+  orderId,
+  paymentStatus,
+  paymentMethod,
+  products,
+  workers,
+  currentQuantitiesBaseUnit,
+}: OrderActionsProps) {
   const [panel, setPanel] = useState<Panel>(null);
   const close = () => setPanel(null);
 

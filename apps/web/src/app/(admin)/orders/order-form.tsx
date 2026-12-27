@@ -6,18 +6,44 @@ import {
   formatDate,
   formatPaiseAsRupees,
   parseQuantityToBaseUnit,
+  shiftDate,
   todayInBusinessTimezone,
   unitLabel,
 } from '@shreeram/shared';
 
-import { DangerButton, ErrorText, InfoButton, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { Card, ErrorText, InfoButton, PrimaryButton, SecondaryButton } from '@/components/ui';
 
 import { createOrderAction, type ActionState } from './actions';
 
 type SelectOption = { id: string; label: string };
+export type OrderCustomer = {
+  name: string;
+  mobile: string;
+  address: string;
+  /** Null when no worker is assigned, or that worker is inactive. */
+  workerId: string | null;
+  lastOrder: { date: string; items: { productId: string; productName: string; quantity: number }[] } | null;
+};
 type Product = { id: string; name: string; unit: 'litre' | 'kg'; price_paise: number };
 /** Quantity in the base unit: ml or grams. */
 type Line = { productId: string; quantity: number };
+
+/** One-tap quantities in the base unit (ml or grams). */
+const QUICK_QUANTITIES = {
+  kg: [
+    [250, '250 g'],
+    [500, '500 g'],
+    [1000, '1 Kg'],
+    [2000, '2 Kg'],
+  ],
+  litre: [
+    [500, '500 ml'],
+    [1000, '1 L'],
+    [2000, '2 L'],
+    [5000, '5 L'],
+  ],
+} as const;
 
 const INPUT_CLASS =
   'rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary';
@@ -32,17 +58,21 @@ export function OrderForm({
   workers,
   products,
 }: {
-  customers: SelectOption[];
+  customers: OrderCustomer[];
   workers: SelectOption[];
   products: Product[];
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const confirmDialog = useRef<HTMLDialogElement>(null);
+  const today = todayInBusinessTimezone();
+  const [customerName, setCustomerName] = useState('');
+  const [workerId, setWorkerId] = useState('');
+  const [orderDate, setOrderDate] = useState(today);
   const [lines, setLines] = useState<Line[]>([]);
   const [pickedId, setPickedId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [itemError, setItemError] = useState<string | null>(null);
-  const [details, setDetails] = useState({ customer: '', worker: '', date: '' });
+  const [placedFor, setPlacedFor] = useState<string | null>(null);
 
   const [state, submitOrder, pending] = useActionState<ActionState, FormData>(
     async (prev, formData) => {
@@ -50,12 +80,32 @@ export function OrderForm({
       confirmDialog.current?.close();
       if (!result.error) {
         formRef.current?.reset();
+        setPlacedFor(String(formData.get('customerName')).trim());
+        setCustomerName('');
+        setWorkerId('');
+        setOrderDate(todayInBusinessTimezone());
         setLines([]);
       }
       return result;
     },
     { error: null },
   );
+
+  const findCustomer = (name: string) =>
+    customers.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const customer = findCustomer(customerName);
+  const workerName = workers.find((w) => w.id === workerId)?.label ?? '';
+  // Items since turned off can't be ordered again.
+  const repeatable = (customer?.lastOrder?.items ?? []).filter((i) =>
+    products.some((p) => p.id === i.productId),
+  );
+
+  function changeCustomer(name: string) {
+    setCustomerName(name);
+    setPlacedFor(null);
+    const usualWorker = findCustomer(name)?.workerId;
+    if (usualWorker) setWorkerId(usualWorker);
+  }
 
   const picked = products.find((p) => p.id === pickedId);
   const selected = lines.flatMap((line) => {
@@ -64,6 +114,7 @@ export function OrderForm({
       ? [{ product, quantity: line.quantity, amountPaise: lineAmountPaise(product, line.quantity) }]
       : [];
   });
+  const pickedQuantity = parseQuantityToBaseUnit(quantity);
   const totalPaise = selected.reduce((sum, l) => sum + l.amountPaise, 0);
 
   /** Moves the picked item to the list. False when it needs fixing first. */
@@ -72,12 +123,11 @@ export function OrderForm({
       setItemError('Select an item.');
       return false;
     }
-    const parsed = parseQuantityToBaseUnit(quantity);
-    if (parsed === null) {
+    if (pickedQuantity === null) {
       setItemError(`Enter a valid quantity for ${picked.name} (e.g. 1 or 0.5).`);
       return false;
     }
-    setLines([...lines, { productId: picked.id, quantity: parsed }]);
+    setLines([...lines, { productId: picked.id, quantity: pickedQuantity }]);
     setPickedId('');
     setQuantity('');
     setItemError(null);
@@ -89,12 +139,6 @@ export function OrderForm({
     // An item picked but not yet added is part of the order too.
     const halfEntered = pickedId !== '' || quantity.trim() !== '';
     if ((halfEntered || selected.length === 0) && !addPicked()) return;
-    const data = new FormData(e.currentTarget);
-    setDetails({
-      customer: String(data.get('customerName')).trim(),
-      worker: workers.find((w) => w.id === data.get('workerId'))?.label ?? '',
-      date: String(data.get('orderDate')),
-    });
     confirmDialog.current?.showModal();
   }
 
@@ -106,171 +150,259 @@ export function OrderForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={askToConfirm} className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-text">
-          Customer name
-          <input
-            type="text"
-            name="customerName"
-            list="order-form-customers"
-            required
-            placeholder="Type to search, or enter a new walk-in name"
-            className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-          />
-          <datalist id="order-form-customers">
-            {customers.map((c) => (
-              <option key={c.id} value={c.label} />
-            ))}
-          </datalist>
-          <span className="text-xs font-normal text-text-secondary">
-            Matches an existing customer by name automatically; otherwise it&rsquo;s placed as a
-            walk-in order (not saved as a customer record).
-          </span>
-        </label>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-text">
-          Worker (delivers this order)
-          <select
-            name="workerId"
-            required
-            defaultValue=""
-            className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-          >
-            <option value="" disabled>
-              Select worker
-            </option>
-            {workers.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1 text-sm font-medium text-text">
-          Date
-          <input
-            type="date"
-            name="orderDate"
-            required
-            defaultValue={todayInBusinessTimezone()}
-            className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-          />
-        </label>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium text-text">
-            Item
-            <select value={pickedId} onChange={(e) => setPickedId(e.target.value)} className={INPUT_CLASS}>
-              <option value="">Select item</option>
-              {products
-                .filter((p) => !lines.some((l) => l.productId === p.id))
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+    <form ref={formRef} onSubmit={askToConfirm} className="@container">
+      <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <Card className="flex flex-col gap-6">
+          <section className="flex flex-col gap-4">
+            <h2 className="text-lg font-semibold text-text">Customer and delivery</h2>
+            <div className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1 text-sm font-medium text-text">
+                Customer name
+                <input
+                  type="text"
+                  name="customerName"
+                  list="order-form-customers"
+                  required
+                  autoComplete="off"
+                  value={customerName}
+                  onChange={(e) => changeCustomer(e.target.value)}
+                  placeholder="Search a customer, or type a walk-in name"
+                  className={INPUT_CLASS}
+                />
+              </label>
+              <datalist id="order-form-customers">
+                {customers.map((c) => (
+                  <option key={`${c.name}-${c.mobile}`} value={c.name}>
+                    {c.mobile}
                   </option>
                 ))}
-            </select>
-          </label>
-          <div className="flex flex-col gap-1 text-sm font-medium text-text">
-            Price
-            <output className="w-32 rounded-md border border-border bg-surface-muted px-3 py-2">
-              {picked ? `${formatPaiseAsRupees(picked.price_paise)}/${unitLabel(picked.unit)}` : '—'}
-            </output>
-          </div>
-          <label className="flex flex-col gap-1 text-sm font-medium text-text">
-            Quantity{picked ? ` (${unitLabel(picked.unit)})` : ''}
-            <input
-              type="text"
-              inputMode="decimal"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter') return;
-                e.preventDefault();
-                addPicked();
-              }}
-              placeholder="0"
-              className={`w-28 ${INPUT_CLASS}`}
+              </datalist>
+              {customer ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-primary-muted px-3 py-2 text-sm text-text">
+                  <div className="min-w-0 flex-1">
+                    <p>
+                      {customer.mobile} · {customer.address}
+                    </p>
+                    {customer.lastOrder ? (
+                      <p className="mt-1">
+                        Last order {formatDate(customer.lastOrder.date)}:{' '}
+                        {customer.lastOrder.items.map((i) => i.productName).join(', ')}
+                      </p>
+                    ) : null}
+                  </div>
+                  {repeatable.length > 0 ? (
+                    <SecondaryButton
+                      type="button"
+                      className="bg-surface"
+                      onClick={() => {
+                        // Anything already added stays.
+                        setLines([
+                          ...lines.filter((l) => !repeatable.some((i) => i.productId === l.productId)),
+                          ...repeatable.map(({ productId, quantity: qty }) => ({ productId, quantity: qty })),
+                        ]);
+                        setPickedId('');
+                        setQuantity('');
+                        setItemError(null);
+                      }}
+                    >
+                      Repeat last order
+                    </SecondaryButton>
+                  ) : null}
+                </div>
+              ) : customerName.trim() ? (
+                <p className="rounded-md bg-surface-muted px-3 py-2 text-sm text-text-secondary">
+                  Not in your customer list, so this is a walk-in order. The name is not saved as a
+                  customer.
+                </p>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm font-medium text-text">
+                Delivery worker
+                <select
+                  name="workerId"
+                  required
+                  value={workerId}
+                  onChange={(e) => setWorkerId(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="" disabled>
+                    Select worker
+                  </option>
+                  {workers.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-medium text-text">
+                Delivery date
+                <input
+                  type="date"
+                  name="orderDate"
+                  required
+                  value={orderDate}
+                  onChange={(e) => setOrderDate(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </label>
+              <div className="flex gap-2">
+                {(
+                  [
+                    ['Today', today],
+                    ['Tomorrow', shiftDate(today, 1)],
+                  ] as const
+                ).map(([label, date]) => (
+                  <SecondaryButton
+                    key={label}
+                    type="button"
+                    aria-pressed={orderDate === date}
+                    className={orderDate === date ? '!border-primary bg-primary-muted' : ''}
+                    onClick={() => setOrderDate(date)}
+                  >
+                    {label}
+                  </SecondaryButton>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-4 border-t border-border pt-6">
+            <h2 className="text-lg font-semibold text-text">Items</h2>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium text-text">
+                Item
+                <select
+                  value={pickedId}
+                  onChange={(e) => {
+                    setPickedId(e.target.value);
+                    setItemError(null);
+                  }}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Select item</option>
+                  {products
+                    .filter((p) => !lines.some((l) => l.productId === p.id))
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <div className="flex flex-col gap-1 text-sm font-medium text-text">
+                Price
+                <output className="w-32 rounded-md border border-border bg-surface-muted px-3 py-2 tabular-nums">
+                  {picked ? `${formatPaiseAsRupees(picked.price_paise)}/${unitLabel(picked.unit)}` : '—'}
+                </output>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex flex-col gap-1 text-sm font-medium text-text">
+                Quantity{picked ? ` (${unitLabel(picked.unit)})` : ''}
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    addPicked();
+                  }}
+                  placeholder="0"
+                  className={`w-24 tabular-nums ${INPUT_CLASS}`}
+                />
+              </label>
+              {picked ? (
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_QUANTITIES[picked.unit].map(([base, label]) => (
+                    <SecondaryButton
+                      key={base}
+                      type="button"
+                      aria-pressed={pickedQuantity === base}
+                      className={pickedQuantity === base ? '!border-primary bg-primary-muted' : ''}
+                      onClick={() => setQuantity(String(base / 1000))}
+                    >
+                      {label}
+                    </SecondaryButton>
+                  ))}
+                </div>
+              ) : null}
+              <InfoButton type="button" onClick={addPicked} className="ml-auto">
+                Add item
+              </InfoButton>
+            </div>
+            {itemError ? <ErrorText message={itemError} /> : null}
+          </section>
+
+          <label className="flex flex-col gap-1 border-t border-border pt-6 text-sm font-medium text-text">
+            Notes (optional)
+            <textarea
+              name="notes"
+              rows={2}
+              placeholder="For the worker, e.g. deliver after 6 pm"
+              className={INPUT_CLASS}
             />
           </label>
-          <InfoButton type="button" onClick={addPicked} className="ml-auto">
-            Add item
-          </InfoButton>
-        </div>
-        {itemError ? <ErrorText message={itemError} /> : null}
-      </div>
+        </Card>
 
-      <label className="flex flex-col gap-1 text-sm font-medium text-text">
-        Notes (optional)
-        <textarea
-          name="notes"
-          rows={2}
-          className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-        />
-      </label>
-
-      {selected.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[480px] text-left text-sm">
-            <thead className="bg-surface-muted text-xs font-medium uppercase text-text-secondary">
-              <tr>
-                <th className="px-4 py-2">Selected item</th>
-                <th className="px-4 py-2 text-right">Price</th>
-                <th className="px-4 py-2 text-right">Quantity</th>
-                <th className="px-4 py-2 text-right">Amount</th>
-                <th className="px-4 py-2">
-                  <span className="sr-only">Remove</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
+        <Card className="flex flex-col gap-4 @4xl:sticky @4xl:top-0">
+          <h2 className="text-lg font-semibold text-text">Order summary</h2>
+          {placedFor ? (
+            <p role="status" className="rounded-md bg-success-bg px-3 py-2 text-sm text-success">
+              Order placed for {placedFor}. It is in Recent orders below.
+            </p>
+          ) : null}
+          {customerName.trim() ? (
+            <div className="text-sm text-text-secondary">
+              <p className="font-medium text-text">{customer?.name ?? customerName}</p>
+              <p>
+                {orderDate ? formatDate(orderDate) : 'No date'}
+                {workerName ? ` · ${workerName}` : ''}
+              </p>
+            </div>
+          ) : null}
+          {selected.length === 0 ? (
+            <p className="rounded-md border border-dashed border-border px-4 py-8 text-center text-sm text-text-secondary">
+              No items yet. Select an item and quantity, then click Add item.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border border-y border-border text-sm">
               {selected.map(({ product, quantity: qty, amountPaise }) => (
-                <tr key={product.id}>
-                  <td className="px-4 py-2 font-medium text-text">{product.name}</td>
-                  <td className="px-4 py-2 text-right text-text-secondary">
-                    {formatPaiseAsRupees(product.price_paise)}/{unitLabel(product.unit)}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    {qty / 1000} {unitLabel(product.unit)}
-                  </td>
-                  <td className="px-4 py-2 text-right">{formatPaiseAsRupees(amountPaise)}</td>
-                  <td className="px-4 py-2 text-right">
-                    <DangerButton
-                      type="button"
-                      aria-label={`Remove ${product.name}`}
-                      onClick={() => setLines(lines.filter((l) => l.productId !== product.id))}
-                    >
-                      Remove
-                    </DangerButton>
-                  </td>
-                </tr>
+                <li key={product.id} className="flex items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-text">{product.name}</p>
+                    <p className="text-text-secondary tabular-nums">
+                      {qty / 1000} {unitLabel(product.unit)} × {formatPaiseAsRupees(product.price_paise)}
+                    </p>
+                  </div>
+                  <span className="font-medium text-text tabular-nums">{formatPaiseAsRupees(amountPaise)}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${product.name}`}
+                    title="Remove"
+                    onClick={() => setLines(lines.filter((l) => l.productId !== product.id))}
+                    className="rounded-md p-2 text-danger transition hover:bg-danger-bg"
+                  >
+                    <Icon>
+                      <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" />
+                    </Icon>
+                  </button>
+                </li>
               ))}
-            </tbody>
-            <tfoot className="border-t border-border bg-surface-muted font-semibold text-text">
-              <tr>
-                <td className="px-4 py-3" colSpan={3}>
-                  Total
-                </td>
-                <td className="px-4 py-3 text-right">{formatPaiseAsRupees(totalPaise)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      ) : null}
-
-      {state.error ? <ErrorText message={state.error} /> : null}
-
-      <div className="flex justify-end">
-        <PrimaryButton type="submit" disabled={pending}>
-          Place order
-        </PrimaryButton>
+            </ul>
+          )}
+          <p className="flex items-baseline justify-between text-text">
+            <span className="text-sm font-medium">Total</span>
+            <span className="text-xl font-semibold tabular-nums">{formatPaiseAsRupees(totalPaise)}</span>
+          </p>
+          {state.error ? <ErrorText message={state.error} /> : null}
+          <PrimaryButton type="submit" disabled={pending} className="!w-full">
+            Place order
+          </PrimaryButton>
+        </Card>
       </div>
 
       <dialog
@@ -283,10 +415,10 @@ export function OrderForm({
             Place this order?
           </h2>
           <p className="text-text-secondary">
-            <span className="font-medium text-text">{details.customer}</span>
-            {details.date ? ` · ${formatDate(details.date)}` : ''}
+            <span className="font-medium text-text">{customer?.name ?? customerName}</span>
+            {orderDate ? ` · ${formatDate(orderDate)}` : ''}
             <br />
-            Worker: {details.worker}
+            Worker: {workerName}
           </p>
           <ul className="divide-y divide-border border-y border-border">
             {selected.map(({ product, quantity: qty, amountPaise }) => (
