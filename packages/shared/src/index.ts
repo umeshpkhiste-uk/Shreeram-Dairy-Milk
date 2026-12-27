@@ -8,6 +8,7 @@ export * from './lib/money';
 export * from './lib/upi';
 export * from './lib/quantity';
 export * from './lib/products';
+export * from './lib/marathi';
 export * from './lib/date';
 export * from './lib/errors';
 export * from './lib/billing/status';

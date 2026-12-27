@@ -1,6 +1,8 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useRef } from 'react';
+
+import { suggestMarathiName } from '@shreeram/shared';
 
 import { ErrorText, PrimaryButton } from '@/components/ui';
 
@@ -12,6 +14,16 @@ export function NewOrderItemForm({
   action: (state: SettingsActionState, formData: FormData) => Promise<SettingsActionState>;
 }) {
   const [state, formAction, pending] = useActionState(action, { error: null });
+  const marathiRef = useRef<HTMLInputElement>(null);
+  const lastSuggestion = useRef('');
+
+  // Fill the Marathi box as the name is typed, unless the admin wrote their own.
+  function suggestMarathi(name: string) {
+    const box = marathiRef.current;
+    if (!box || (box.value !== '' && box.value !== lastSuggestion.current)) return;
+    lastSuggestion.current = suggestMarathiName(name);
+    box.value = lastSuggestion.current;
+  }
 
   return (
     <form action={formAction} className="flex flex-wrap items-end gap-3">
@@ -20,12 +32,14 @@ export function NewOrderItemForm({
         <input
           name="name"
           required
+          onChange={(e) => suggestMarathi(e.target.value)}
           className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
         />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium text-text">
         Marathi name
         <input
+          ref={marathiRef}
           name="nameMr"
           required
           lang="mr"
