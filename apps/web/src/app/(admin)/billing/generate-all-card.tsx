@@ -1,0 +1,215 @@
+'use client';
+
+import { billCheckReasons, formatBillingMonth, formatPaiseAsRupees } from '@shreeram/shared';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+
+import { Badge, buttonClass, Card, ErrorText, PrimaryButton, SecondaryButton } from '@/components/ui';
+import type { BillToCheck } from '@/lib/data/bills';
+
+import { generateDraftsAction } from './actions';
+
+/** Bills per request: well inside the database's 8-second limit. */
+const GROUP = 50;
+
+const bills = (n: number) => (n === 1 ? '1 bill' : `${n} bills`);
+
+/** Generates all the month's drafts at once, after a look at the unusual ones. */
+export function GenerateAllCard({
+  month,
+  monthOver,
+  drafts,
+  toCheck,
+}: {
+  month: string;
+  monthOver: boolean;
+  drafts: number;
+  toCheck: BillToCheck[];
+}) {
+  const router = useRouter();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
+  const [result, setResult] = useState<{ done: number; error: string | null } | null>(null);
+
+  const monthName = formatBillingMonth(month);
+  const leaveOut = toCheck.filter((b) => ticked.includes(b.bill_id)).map((b) => b.bill_id);
+  const count = drafts - leaveOut.length;
+
+  async function generate() {
+    dialogRef.current?.close();
+    setResult(null);
+    setProgress({ done: 0, of: count });
+    let done = 0;
+    let error: string | null = null;
+    try {
+      for (;;) {
+        const group = await generateDraftsAction(month, leaveOut, GROUP);
+        done += group.count;
+        error = group.error;
+        if (error || group.count < GROUP) break;
+        setProgress({ done, of: Math.max(count, done) });
+      }
+    } catch {
+      error = 'The connection was lost. Press the button again to generate the rest.';
+    }
+    setProgress(null);
+    setResult({ done, error });
+    router.refresh();
+  }
+
+  if (drafts === 0 && !progress && !result) return null;
+
+  return (
+    <Card className="mb-6 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-semibold text-text">
+            {monthName} is {monthOver ? 'complete' : 'not over yet'}
+          </h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            {drafts === 0 ? 'No draft bills are left.' : `Draft bills to generate: ${drafts}.`}
+            {leaveOut.length > 0 ? ` Left out: ${leaveOut.length}.` : ''}
+            {drafts > 0 && !monthOver ? ' It is better to wait until the month ends.' : ''}
+          </p>
+        </div>
+        {drafts > 0 ? (
+          <PrimaryButton
+            type="button"
+            disabled={progress !== null || count === 0}
+            onClick={() => dialogRef.current?.showModal()}
+          >
+            {count === drafts ? `Generate all ${bills(count)}` : `Generate ${bills(count)}`}
+          </PrimaryButton>
+        ) : null}
+      </div>
+
+      {progress ? (
+        <div role="status" className="text-sm text-text-secondary">
+          Generating bills: {progress.done} of {progress.of} done. Keep this page open.
+          <progress
+            aria-label="Bills generated"
+            max={progress.of}
+            value={progress.done}
+            className="mt-2 block h-2 w-full accent-primary"
+          />
+        </div>
+      ) : null}
+      {result && (result.done > 0 || !result.error) ? (
+        <p role="status" className="rounded-md bg-success-bg px-3 py-2 text-sm text-success">
+          {bills(result.done)} generated. Nothing was sent to customers: open a bill and press
+          &quot;Generate and send Bill&quot; to send it on WhatsApp.
+        </p>
+      ) : null}
+      {result?.error ? <ErrorText message={result.error} /> : null}
+
+      {toCheck.length > 0 ? (
+        <details open={monthOver} className="border-t border-border pt-4">
+          <summary className="text-sm font-semibold text-text">
+            Check {bills(toCheck.length)} before you generate
+          </summary>
+          <p className="mt-2 text-sm text-text-secondary">
+            These are more than 10% above or below the customer&apos;s normal month. The other{' '}
+            {drafts - toCheck.length} are normal. Tick &quot;Leave out&quot; to keep a bill as a draft.
+          </p>
+          <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-border">
+            <table className="w-full min-w-[46rem] text-left text-sm">
+              <thead className="bg-surface-muted text-xs font-medium text-text-secondary uppercase">
+                <tr>
+                  <th className="px-3 py-2">Customer</th>
+                  <th className="px-3 py-2">Why</th>
+                  <th className="px-3 py-2 text-right">Normal {monthOver ? 'month' : 'so far'}</th>
+                  <th className="px-3 py-2 text-right">This month</th>
+                  <th className="px-3 py-2">Leave out</th>
+                  <th className="px-3 py-2">
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {toCheck.map((b) => (
+                  <tr key={b.bill_id}>
+                    <td className="px-3 py-2 font-medium text-text">{b.full_name}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap gap-1">
+                        {billCheckReasons(b).map((reason) => (
+                          <Badge key={reason} label={reason} tone="warning" />
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 text-right text-text-secondary tabular-nums">
+                      {formatPaiseAsRupees(b.normal_paise)}
+                    </td>
+                    <td className="px-3 py-2 text-right text-text tabular-nums">
+                      {formatPaiseAsRupees(b.charges_paise)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-text">
+                        <input
+                          type="checkbox"
+                          aria-label={`Leave out ${b.full_name}`}
+                          className="size-4 accent-primary"
+                          disabled={progress !== null}
+                          checked={ticked.includes(b.bill_id)}
+                          onChange={(e) =>
+                            setTicked(
+                              e.target.checked
+                                ? [...ticked, b.bill_id]
+                                : ticked.filter((id) => id !== b.bill_id),
+                            )
+                          }
+                        />
+                        Leave out
+                      </label>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {/* A new tab, so the ticks here stay. */}
+                      <a
+                        href={`/billing/${b.bill_id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`View the bill of ${b.full_name} in a new tab`}
+                        className={`inline-block ${buttonClass('info')}`}
+                      >
+                        View
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
+
+      <dialog
+        ref={dialogRef}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-surface p-6 text-left text-text shadow-lg backdrop:bg-black/50"
+      >
+        <div className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">
+            Generate {bills(count)} for {monthName}?
+          </h2>
+          <p className="text-sm text-text-secondary">
+            Their amounts are brought up to date. Nothing is sent to customers.
+            {leaveOut.length > 0 ? ` Left out, kept as drafts: ${leaveOut.length}.` : ''}
+          </p>
+          {monthOver ? null : (
+            <p className="rounded-md bg-warning-bg px-3 py-2 text-sm text-warning">
+              {monthName} is not over yet, so these bills charge only up to today. Each one has to be
+              generated again after the month ends.
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-3">
+            <SecondaryButton type="button" onClick={() => dialogRef.current?.close()}>
+              Cancel
+            </SecondaryButton>
+            <PrimaryButton type="button" onClick={generate}>
+              Yes, generate bills
+            </PrimaryButton>
+          </div>
+        </div>
+      </dialog>
+    </Card>
+  );
+}

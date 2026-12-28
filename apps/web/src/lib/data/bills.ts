@@ -149,12 +149,30 @@ export async function countDrafts(supabase: SupabaseServerClient, billingMonth: 
   return count ?? 0;
 }
 
-/** Generates every draft of the month; returns how many. */
-export async function generateAllDrafts(
+export type BillToCheck = Database['public']['Functions']['bills_to_check']['Returns'][number];
+
+/** The month's drafts that differ by more than 10% from the customer's normal month. */
+export async function listBillsToCheck(
   supabase: SupabaseServerClient,
   billingMonth: string,
+): Promise<BillToCheck[]> {
+  const { data, error } = await supabase.rpc('bills_to_check', { p_month: billingMonth });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Generates up to `limit` drafts of the month, without those left out; returns how many. */
+export async function generateDrafts(
+  supabase: SupabaseServerClient,
+  billingMonth: string,
+  leaveOut: string[],
+  limit: number,
 ): Promise<number> {
-  const { data, error } = await supabase.rpc('generate_all_drafts', { p_month: billingMonth });
+  const { data, error } = await supabase.rpc('generate_all_drafts', {
+    p_month: billingMonth,
+    p_leave_out: leaveOut,
+    p_limit: limit,
+  });
   if (error) throw error;
   return data;
 }

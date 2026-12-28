@@ -18,7 +18,7 @@ import {
   deleteBill,
   createDraftBill,
   createMissingBills,
-  generateAllDrafts,
+  generateDrafts,
   generateBill,
   getBillDocument,
   getBillWithDetails,
@@ -63,16 +63,18 @@ export async function createMissingBillsAction(billingMonth: string): Promise<Bu
   return { error: null, count };
 }
 
-export async function generateAllDraftsAction(billingMonth: string): Promise<BulkBillState> {
+/** One group of the month's drafts; the page asks again until none are left. */
+export async function generateDraftsAction(
+  billingMonth: string,
+  leaveOut: string[],
+  limit: number,
+): Promise<{ error: string | null; count: number }> {
   const supabase = await createClient();
-  let count: number;
   try {
-    count = await generateAllDrafts(supabase, billingMonth);
+    return { error: null, count: await generateDrafts(supabase, billingMonth, leaveOut, limit) };
   } catch (err) {
-    return { error: errorMessage(err, 'Failed to generate the bills.'), count: null };
+    return { error: errorMessage(err, 'Failed to generate the bills.'), count: 0 };
   }
-  revalidatePath('/billing');
-  return { error: null, count };
 }
 
 export async function acknowledgeBillFlagAction(billId: string): Promise<ActionState> {

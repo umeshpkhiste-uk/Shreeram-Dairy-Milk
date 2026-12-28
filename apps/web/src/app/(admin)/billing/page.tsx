@@ -13,12 +13,13 @@ import {
 import { FILTER_FIELD_CLASS, MonthSwitcher, readTableState, SortHeading, TableFooter, Totals } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
-import { BILLING_SORT_COLUMNS, countDrafts, getBillingMonthTotals, listBillingPage } from '@/lib/data/bills';
+import { BILLING_SORT_COLUMNS, countDrafts, getBillingMonthTotals, listBillingPage, listBillsToCheck } from '@/lib/data/bills';
 import { createClient } from '@/lib/supabase/server';
 
-import { createMissingBillsAction, generateAllDraftsAction } from './actions';
+import { createMissingBillsAction } from './actions';
 import { BulkBillsButton } from './bulk-bills-button';
 import { CreateBillButton } from './create-bill-button';
+import { GenerateAllCard } from './generate-all-card';
 
 const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
 const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
@@ -33,7 +34,7 @@ export default async function BillingListPage({ searchParams }: PageProps) {
   const table = readTableState('/billing', params, BILLING_SORT_COLUMNS, 'name');
 
   const supabase = await createClient();
-  const [{ rows, total, page }, totals, drafts] = await Promise.all([
+  const [{ rows, total, page }, totals, drafts, toCheck] = await Promise.all([
     listBillingPage(
       supabase,
       month,
@@ -43,6 +44,7 @@ export default async function BillingListPage({ searchParams }: PageProps) {
     ),
     getBillingMonthTotals(supabase, month),
     countDrafts(supabase, month),
+    listBillsToCheck(supabase, month),
   ]);
   const filtered = FILTERS.some((f) => params[f]);
   const withoutBill = totals.customers - totals.billed_customers;
@@ -66,6 +68,16 @@ export default async function BillingListPage({ searchParams }: PageProps) {
         ]}
       />
 
+      {month <= thisMonth ? (
+        <GenerateAllCard
+          key={month}
+          month={month}
+          monthOver={month < thisMonth}
+          drafts={drafts}
+          toCheck={toCheck}
+        />
+      ) : null}
+
       <FilterForm className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
         <input type="hidden" name="month" value={month} />
         <input type="hidden" name="sort" value={params.sort ?? ''} />
@@ -78,38 +90,21 @@ export default async function BillingListPage({ searchParams }: PageProps) {
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             {month <= thisMonth ? (
-              <>
-                <BulkBillsButton
-                  key={`create-${month}`}
-                  show={withoutBill > 0}
-                  label="Create all missing bills"
-                  title={`Create all missing bills for ${monthName}?`}
-                  description={`Customers without a bill for ${monthName}: ${withoutBill}. A draft bill is created for each one who has something to charge. Nothing is sent to customers.`}
-                  warning={
-                    month < thisMonth
-                      ? null
-                      : `${monthName} is not over yet, so these bills charge only up to today. The remaining days are added when you generate each bill after the month ends.`
-                  }
-                  confirmLabel="Yes, create bills"
-                  doneWord="created"
-                  action={createMissingBillsAction.bind(null, month)}
-                />
-                <BulkBillsButton
-                  key={`generate-${month}`}
-                  show={drafts > 0}
-                  label={`Generate all drafts (${drafts})`}
-                  title={`Generate all drafts for ${monthName}?`}
-                  description={`Draft bills to generate: ${drafts}. Their amounts are brought up to date and count as due. Nothing is sent to customers: open each bill and press "Generate and send Bill" to send it on WhatsApp.`}
-                  warning={
-                    month < thisMonth
-                      ? null
-                      : `${monthName} is not over yet, so these bills charge only up to today. It is better to wait until the month ends; otherwise each bill has to be generated again.`
-                  }
-                  confirmLabel="Yes, generate bills"
-                  doneWord="generated"
-                  action={generateAllDraftsAction.bind(null, month)}
-                />
-              </>
+              <BulkBillsButton
+                key={`create-${month}`}
+                show={withoutBill > 0}
+                label="Create all missing bills"
+                title={`Create all missing bills for ${monthName}?`}
+                description={`Customers without a bill for ${monthName}: ${withoutBill}. A draft bill is created for each one who has something to charge. Nothing is sent to customers.`}
+                warning={
+                  month < thisMonth
+                    ? null
+                    : `${monthName} is not over yet, so these bills charge only up to today. The remaining days are added when you generate each bill after the month ends.`
+                }
+                confirmLabel="Yes, create bills"
+                doneWord="created"
+                action={createMissingBillsAction.bind(null, month)}
+              />
             ) : null}
             {filtered ? (
               <ClearFiltersButton keep={['per']} />

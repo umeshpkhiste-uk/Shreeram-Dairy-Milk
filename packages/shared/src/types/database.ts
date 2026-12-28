@@ -636,8 +636,23 @@ export interface Database {
         }[];
       };
       generate_all_drafts: {
-        Args: { p_month: string };
+        Args: { p_month: string; p_leave_out?: string[]; p_limit?: number };
         Returns: number;
+      };
+      bills_to_check: {
+        Args: { p_month: string };
+        Returns: {
+          bill_id: string;
+          customer_id: string;
+          full_name: string;
+          normal_paise: number;
+          charges_paise: number;
+          started_on: string | null;
+          not_delivered_days: number;
+          extra_days: number;
+          less_days: number;
+          inactive: boolean;
+        }[];
       };
       create_missing_bills: {
         Args: { p_month: string };

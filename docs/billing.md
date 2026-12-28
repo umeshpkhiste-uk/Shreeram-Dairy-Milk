@@ -29,6 +29,11 @@ why:
   carried over, not lost. An earlier
   bill can be generated again as well. There are no Recalculate, Finalize, Mark as sent or Void
   buttons; only `void_bill` still exists in the database. Opening WhatsApp is not recorded as "sent".
+- **All bills of a month in one click, with a check first** (owner decision, 2026-12-29). The Billing
+  page generates every draft of the month in groups of 50 (`generate_all_drafts(p_month, p_leave_out,
+  p_limit)`; one request may take 8 seconds). Before that it lists the drafts more than 10% above or
+  below the customer's normal month, meaning today's items, quantity and price for every delivery day
+  (`bills_to_check`), with the reason; the admin can leave any of them out as a draft. Nothing is sent.
 - **The previous balance is never a snapshot (money audit, 2026-11-26).** After every payment, undo,
   adjustment, generate, create, cancel or void, `_recompute_customer_bill_statuses` sets each bill's
   previous balance to the earlier non-voided bills' charges less their payments. An unpaid earlier
@@ -120,9 +125,6 @@ and copied into `bill_items.price_paise` so a bill stays fully self-contained hi
 
 ## Deferred, documented rather than silently dropped
 
-- **Bulk "generate bills for every customer for month X."** The admin creates one bill at a
-  time from the Billing tab. Functionally complete, just less convenient for a large customer
-  base — worth adding later if that becomes a real pain point.
 - **Dedicated email/WhatsApp API integrations.** The native share sheet already offers
   WhatsApp/email/etc. on-device, which satisfies "share the PDF" without building or
   configuring an unconfigured third-party integration — consistent with the Master Prompt's own
