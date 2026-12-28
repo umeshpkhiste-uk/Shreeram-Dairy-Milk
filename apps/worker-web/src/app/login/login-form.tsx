@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useActionState } from 'react';
 
+import { PasswordField } from '@/components/password-field';
 import { Button, ErrorText } from '@/components/ui';
 import { clearAllLocalData } from '@/lib/db/clear-local-data';
 import { getProfile, setProfile } from '@/lib/db/db';
@@ -64,16 +65,13 @@ export function LoginForm() {
         Email
         <input type="email" name="email" required autoComplete="email" className={INPUT_CLASSES} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-text">
-        Password
-        <input
-          type="password"
-          name="password"
-          required
-          autoComplete="current-password"
-          className={INPUT_CLASSES}
-        />
-      </label>
+      <PasswordField
+        label="Password"
+        name="password"
+        required
+        autoComplete="current-password"
+        className={INPUT_CLASSES}
+      />
       {error ? <ErrorText message={error} /> : null}
       <Button type="submit" disabled={pending}>
         {pending ? 'Signing in…' : 'Sign in'}

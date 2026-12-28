@@ -3,6 +3,7 @@
 import { startTransition, useActionState } from 'react';
 
 import { closeDialog } from '@/components/dialog-button';
+import { PasswordField } from '@/components/password-field';
 import { ErrorText, PrimaryButton } from '@/components/ui';
 import type { RouteRow } from '@/lib/data/workers';
 
@@ -51,10 +52,14 @@ export function NewWorkerForm({
           Email
           <input name="email" type="email" required className={inputClass} />
         </label>
-        <label className={labelClass}>
-          Initial password
-          <input name="password" type="password" required minLength={8} className={inputClass} />
-        </label>
+        <PasswordField
+          label="Initial password"
+          name="password"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          className={inputClass}
+        />
         <label className={labelClass}>
           Route (optional)
           <select name="routeId" defaultValue="" className={inputClass}>

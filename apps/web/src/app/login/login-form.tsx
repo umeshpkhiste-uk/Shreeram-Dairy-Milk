@@ -2,6 +2,8 @@
 
 import { useActionState } from 'react';
 
+import { PasswordField } from '@/components/password-field';
+
 import { signIn } from './actions';
 
 export function LoginForm({ next }: { next: string }) {
@@ -22,16 +24,13 @@ export function LoginForm({ next }: { next: string }) {
         />
       </label>
 
-      <label className="flex flex-col gap-1 text-sm font-medium text-text">
-        Password
-        <input
-          type="password"
-          name="password"
-          required
-          autoComplete="current-password"
-          className="rounded-md border border-border bg-surface px-3 py-2 text-base text-text outline-none focus:border-primary"
-        />
-      </label>
+      <PasswordField
+        label="Password"
+        name="password"
+        required
+        autoComplete="current-password"
+        className="rounded-md border border-border bg-surface px-3 py-2 text-base text-text outline-none focus:border-primary"
+      />
 
       {state.error ? (
         <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-sm text-danger">
