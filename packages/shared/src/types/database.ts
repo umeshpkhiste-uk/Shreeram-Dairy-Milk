@@ -633,6 +633,9 @@ export interface Database {
           charges_paise: number;
           paid_paise: number;
           due_paise: number;
+          charged_customers: number;
+          paid_customers: number;
+          due_customers: number;
         }[];
       };
       generate_all_drafts: {

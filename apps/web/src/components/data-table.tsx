@@ -160,13 +160,14 @@ export function MonthSwitcher({
 }
 
 /** The figures above a list. */
-export function Totals({ items }: { items: { label: string; value: string }[] }) {
+export function Totals({ items }: { items: { label: string; value: string; note?: string }[] }) {
   return (
     <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm md:grid-cols-4">
-      {items.map(({ label, value }) => (
+      {items.map(({ label, value, note }) => (
         <div key={label}>
           <dt className="text-sm text-text-secondary">{label}</dt>
           <dd className="mt-0.5 text-lg font-semibold text-text tabular-nums">{value}</dd>
+          {note ? <dd className="text-sm text-text-secondary tabular-nums">{note}</dd> : null}
         </div>
       ))}
     </dl>

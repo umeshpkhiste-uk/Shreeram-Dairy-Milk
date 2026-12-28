@@ -24,6 +24,8 @@ import { GenerateAllCard } from './generate-all-card';
 const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
 const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
 
+const customerCount = (n: number) => (n === 1 ? '1 customer' : `${n} customers`);
+
 type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
 type PageProps = { searchParams: Promise<Params> };
 
@@ -62,9 +64,9 @@ export default async function BillingListPage({ searchParams }: PageProps) {
       <Totals
         items={[
           { label: 'Customers billed', value: `${totals.billed_customers} of ${totals.customers}` },
-          { label: 'Charged this month', value: formatPaiseAsRupees(totals.charges_paise) },
-          { label: 'Received', value: formatPaiseAsRupees(totals.paid_paise) },
-          { label: 'Due, with earlier balance', value: formatPaiseAsRupees(totals.due_paise) },
+          { label: 'Charged this month', value: formatPaiseAsRupees(totals.charges_paise), note: customerCount(totals.charged_customers) },
+          { label: 'Received', value: formatPaiseAsRupees(totals.paid_paise), note: customerCount(totals.paid_customers) },
+          { label: 'Due, with earlier balance', value: formatPaiseAsRupees(totals.due_paise), note: customerCount(totals.due_customers) },
         ]}
       />
 
