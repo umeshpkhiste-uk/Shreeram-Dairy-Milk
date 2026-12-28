@@ -96,7 +96,7 @@ export async function listCustomerAreas(supabase: SupabaseServerClient): Promise
   return (data ?? []).map((a) => a.locality);
 }
 
-/** What the customer still owes on generated bills; below zero when paid in advance. */
+/** What the customer owes up to the last delivered day, billed or not; below zero when paid in advance. */
 export async function getCustomerDuePaise(supabase: SupabaseServerClient, id: string): Promise<number> {
   const { data, error } = await supabase
     .from('customer_list')

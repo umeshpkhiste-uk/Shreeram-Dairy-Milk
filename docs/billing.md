@@ -33,6 +33,9 @@ why:
   adjustment, generate, create, cancel or void, `_recompute_customer_bill_statuses` sets each bill's
   previous balance to the earlier non-voided bills' charges less their payments. An unpaid earlier
   bill says which newer bill already includes it and shows no UPI link.
+- **A customer's "Amount due" grows every day at 9 AM** (owner decision, 2026-12-29; `customer_list`):
+  every bill's balance, drafts included, plus this month's delivered days that are on no bill yet,
+  such as those after a bill was generated early. The generated bill itself stays as sent.
 - **A finished month with charges and no bill** is in no balance: it shows on the bill page and in
   Notifications (`list_unbilled_months`).
 - **A rate set with an earlier start date** also counts for recorded days; a generated bill that it,

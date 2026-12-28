@@ -7,6 +7,7 @@ import {
   BILL_STATUS_TONE,
   customerProducts,
   dayStatus,
+  deliveredThrough,
   firstOfMonth,
   formatBillingMonth,
   formatDate,
@@ -183,6 +184,9 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
               }`}
             >
               {formatPaiseAsRupees(Math.abs(duePaise))}
+            </p>
+            <p className="mt-1 text-sm text-text-secondary">
+              Milk counted up to {formatDate(deliveredThrough())}
             </p>
             <p className="mt-2 text-sm text-text-secondary">
               {lastPayment
