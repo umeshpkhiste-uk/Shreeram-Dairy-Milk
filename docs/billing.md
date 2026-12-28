@@ -33,7 +33,8 @@ why:
   page generates every draft of the month in groups of 50 (`generate_all_drafts(p_month, p_leave_out,
   p_limit)`; one request may take 8 seconds). Before that it lists the drafts more than 10% above or
   below the customer's normal month, meaning today's items, quantity and price for every delivery day
-  (`bills_to_check`), with the reason; the admin can leave any of them out as a draft. Nothing is sent.
+  (`bills_to_check`), with the reason; the admin can leave any of them out as a draft. "No issue"
+  takes a checked bill off the list (`bill_checks`) until its difference from normal changes. Nothing is sent.
 - **The previous balance is never a snapshot (money audit, 2026-11-26).** After every payment, undo,
   adjustment, generate, create, cancel or void, `_recompute_customer_bill_statuses` sets each bill's
   previous balance to the earlier non-voided bills' charges less their payments. An unpaid earlier

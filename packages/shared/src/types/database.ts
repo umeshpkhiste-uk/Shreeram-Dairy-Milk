@@ -639,6 +639,10 @@ export interface Database {
         Args: { p_month: string; p_leave_out?: string[]; p_limit?: number };
         Returns: number;
       };
+      confirm_bill_checked: {
+        Args: { p_bill_id: string; p_difference_paise: number };
+        Returns: undefined;
+      };
       bills_to_check: {
         Args: { p_month: string };
         Returns: {

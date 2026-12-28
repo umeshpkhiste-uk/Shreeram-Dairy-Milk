@@ -1,18 +1,41 @@
 'use client';
 
 import { billCheckReasons, formatBillingMonth, formatPaiseAsRupees } from '@shreeram/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore, useTransition } from 'react';
 
 import { Badge, buttonClass, Card, ErrorText, PrimaryButton, SecondaryButton } from '@/components/ui';
 import type { BillToCheck } from '@/lib/data/bills';
 
-import { generateDraftsAction } from './actions';
+import { confirmBillCheckedAction, generateDraftsAction } from './actions';
 
 /** Bills per request: well inside the database's 8-second limit. */
 const GROUP = 50;
 
 const bills = (n: number) => (n === 1 ? '1 bill' : `${n} bills`);
+
+const TICKS_CHANGED = 'leave-out-changed';
+
+function onTicksChanged(callback: () => void) {
+  window.addEventListener(TICKS_CHANGED, callback);
+  return () => window.removeEventListener(TICKS_CHANGED, callback);
+}
+
+/** The "Leave out" ticks, kept in this tab while the admin opens a bill and comes back. */
+function useLeaveOutTicks(month: string) {
+  const key = `leave-out-${month}`;
+  const saved = useSyncExternalStore(
+    onTicksChanged,
+    () => sessionStorage.getItem(key) ?? '',
+    () => '',
+  );
+  function save(billIds: string[]) {
+    sessionStorage.setItem(key, billIds.join(','));
+    window.dispatchEvent(new Event(TICKS_CHANGED));
+  }
+  return [saved ? saved.split(',') : [], save] as const;
+}
 
 /** Generates all the month's drafts at once, after a look at the unusual ones. */
 export function GenerateAllCard({
@@ -28,7 +51,9 @@ export function GenerateAllCard({
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [ticked, setTicked] = useState<string[]>([]);
+  const [ticked, setTicked] = useLeaveOutTicks(month);
+  const [confirming, startConfirming] = useTransition();
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [result, setResult] = useState<{ done: number; error: string | null } | null>(null);
 
@@ -56,6 +81,21 @@ export function GenerateAllCard({
     setProgress(null);
     setResult({ done, error });
     router.refresh();
+  }
+
+  function confirmChecked(bill: BillToCheck) {
+    startConfirming(async () => {
+      try {
+        const { error } = await confirmBillCheckedAction(
+          bill.bill_id,
+          bill.charges_paise - bill.normal_paise,
+        );
+        setConfirmError(error);
+        if (!error) setTicked(ticked.filter((id) => id !== bill.bill_id));
+      } catch {
+        setConfirmError('Failed to save. Check the connection and try again.');
+      }
+    });
   }
 
   if (drafts === 0 && !progress && !result) return null;
@@ -104,16 +144,22 @@ export function GenerateAllCard({
       {result?.error ? <ErrorText message={result.error} /> : null}
 
       {toCheck.length > 0 ? (
-        <details open={monthOver} className="border-t border-border pt-4">
+        <details open className="border-t border-border pt-4">
           <summary className="text-sm font-semibold text-text">
             Check {bills(toCheck.length)} before you generate
           </summary>
           <p className="mt-2 text-sm text-text-secondary">
             These are more than 10% above or below the customer&apos;s normal month. The other{' '}
-            {drafts - toCheck.length} are normal. Tick &quot;Leave out&quot; to keep a bill as a draft.
+            {drafts - toCheck.length} are normal or already checked. Press &quot;No issue&quot; when a
+            bill is right, and it leaves this list. Tick &quot;Leave out&quot; to keep a bill as a draft.
           </p>
+          {confirmError ? (
+            <div className="mt-3">
+              <ErrorText message={confirmError} />
+            </div>
+          ) : null}
           <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-border">
-            <table className="w-full min-w-[46rem] text-left text-sm">
+            <table className="w-full min-w-[52rem] text-left text-sm">
               <thead className="bg-surface-muted text-xs font-medium text-text-secondary uppercase">
                 <tr>
                   <th className="px-3 py-2">Customer</th>
@@ -163,16 +209,23 @@ export function GenerateAllCard({
                       </label>
                     </td>
                     <td className="px-3 py-2 text-right">
-                      {/* A new tab, so the ticks here stay. */}
-                      <a
-                        href={`/billing/${b.bill_id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`View the bill of ${b.full_name} in a new tab`}
-                        className={`inline-block ${buttonClass('info')}`}
-                      >
-                        View
-                      </a>
+                      <div className="flex justify-end gap-2">
+                        <Link
+                          href={`/billing/${b.bill_id}`}
+                          aria-label={`View the bill of ${b.full_name}`}
+                          className={buttonClass('info')}
+                        >
+                          View
+                        </Link>
+                        <PrimaryButton
+                          type="button"
+                          aria-label={`No issue with the bill of ${b.full_name}`}
+                          disabled={confirming || progress !== null}
+                          onClick={() => confirmChecked(b)}
+                        >
+                          No issue
+                        </PrimaryButton>
+                      </div>
                     </td>
                   </tr>
                 ))}

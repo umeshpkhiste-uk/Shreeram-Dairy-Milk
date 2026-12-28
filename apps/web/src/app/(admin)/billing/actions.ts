@@ -15,6 +15,7 @@ import {
   acknowledgeBillFlag,
   addBillAdjustment,
   cancelDraftBill,
+  confirmBillChecked,
   deleteBill,
   createDraftBill,
   createMissingBills,
@@ -61,6 +62,20 @@ export async function createMissingBillsAction(billingMonth: string): Promise<Bu
   }
   revalidatePath('/billing');
   return { error: null, count };
+}
+
+export async function confirmBillCheckedAction(
+  billId: string,
+  differencePaise: number,
+): Promise<ActionState> {
+  const supabase = await createClient();
+  try {
+    await confirmBillChecked(supabase, billId, differencePaise);
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to save. Try again.') };
+  }
+  revalidatePath('/billing');
+  return { error: null };
 }
 
 /** One group of the month's drafts; the page asks again until none are left. */

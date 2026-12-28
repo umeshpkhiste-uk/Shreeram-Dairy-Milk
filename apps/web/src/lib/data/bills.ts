@@ -151,7 +151,7 @@ export async function countDrafts(supabase: SupabaseServerClient, billingMonth: 
 
 export type BillToCheck = Database['public']['Functions']['bills_to_check']['Returns'][number];
 
-/** The month's drafts that differ by more than 10% from the customer's normal month. */
+/** The month's drafts more than 10% off the customer's normal month, not yet checked. */
 export async function listBillsToCheck(
   supabase: SupabaseServerClient,
   billingMonth: string,
@@ -159,6 +159,19 @@ export async function listBillsToCheck(
   const { data, error } = await supabase.rpc('bills_to_check', { p_month: billingMonth });
   if (error) throw error;
   return data ?? [];
+}
+
+/** "No issue": the bill leaves the list until its difference from normal changes. */
+export async function confirmBillChecked(
+  supabase: SupabaseServerClient,
+  billId: string,
+  differencePaise: number,
+): Promise<void> {
+  const { error } = await supabase.rpc('confirm_bill_checked', {
+    p_bill_id: billId,
+    p_difference_paise: differencePaise,
+  });
+  if (error) throw error;
 }
 
 /** Generates up to `limit` drafts of the month, without those left out; returns how many. */
