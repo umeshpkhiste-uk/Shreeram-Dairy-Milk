@@ -159,6 +159,8 @@ export function MonthSwitcher({
   );
 }
 
+export const customerCount = (n: number) => (n === 1 ? '1 customer' : `${n} customers`);
+
 /** The figures above a list. */
 export function Totals({ items }: { items: { label: string; value: string; note?: string }[] }) {
   return (

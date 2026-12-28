@@ -10,6 +10,7 @@ import {
 } from '@shreeram/shared';
 
 import {
+  customerCount,
   FILTER_FIELD_CLASS,
   ListTable,
   MonthSwitcher,
@@ -56,10 +57,13 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
     getPaymentTotals(supabase, month),
   ]);
   const filtered = FILTERS.some((f) => params[f] && !(f === 'status' && params[f] === 'received'));
-  const received = (methods: string[]) =>
-    formatPaiseAsRupees(
-      totals.filter((t) => methods.includes(t.method)).reduce((sum, t) => sum + t.amount_paise, 0),
-    );
+  const received = (methods: string[]) => {
+    const used = totals.filter((t) => methods.includes(t.method));
+    return {
+      value: formatPaiseAsRupees(used.reduce((sum, t) => sum + t.amount_paise, 0)),
+      note: customerCount(new Set(used.flatMap((t) => t.customer_ids)).size),
+    };
+  };
 
   return (
     <div>
@@ -85,11 +89,11 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
         items={[
           {
             label: month ? 'Received this month' : 'Received, all months',
-            value: received(PAYMENT_METHOD_OPTIONS.map((m) => m.value)),
+            ...received(PAYMENT_METHOD_OPTIONS.map((m) => m.value)),
           },
-          { label: 'UPI', value: received(['upi']) },
-          { label: 'Cash', value: received(['cash']) },
-          { label: 'Bank transfer and other', value: received(['bank_transfer', 'other']) },
+          { label: 'UPI', ...received(['upi']) },
+          { label: 'Cash', ...received(['cash']) },
+          { label: 'Bank transfer and other', ...received(['bank_transfer', 'other']) },
         ]}
       />
 

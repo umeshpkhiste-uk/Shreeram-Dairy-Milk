@@ -10,7 +10,7 @@ import {
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
-import { FILTER_FIELD_CLASS, MonthSwitcher, readTableState, SortHeading, TableFooter, Totals } from '@/components/data-table';
+import { customerCount, FILTER_FIELD_CLASS, MonthSwitcher, readTableState, SortHeading, TableFooter, Totals } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
 import { BILLING_SORT_COLUMNS, countDrafts, getBillingMonthTotals, listBillingPage, listBillsToCheck } from '@/lib/data/bills';
@@ -23,8 +23,6 @@ import { GenerateAllCard } from './generate-all-card';
 
 const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
 const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
-
-const customerCount = (n: number) => (n === 1 ? '1 customer' : `${n} customers`);
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
 type PageProps = { searchParams: Promise<Params> };

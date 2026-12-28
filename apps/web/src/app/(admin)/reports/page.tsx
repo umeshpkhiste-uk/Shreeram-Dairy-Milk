@@ -8,6 +8,7 @@ import {
 import Link from 'next/link';
 
 import {
+  customerCount,
   FILTER_FIELD_CLASS,
   ListTable,
   matches,
@@ -56,6 +57,9 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   const payments = await listPaymentsForBillIds(supabase, bills.map((b) => b.id));
   const allRows = buildBillingSummaryRows(bills, customers, payments);
   const totals = sumBillingSummaryTotals(allRows);
+  // One row is one customer's bill.
+  const customersWith = (field: 'previousPaise' | 'billedPaise' | 'paidPaise' | 'outstandingPaise') =>
+    customerCount(allRows.filter((r) => r[field] > 0).length);
   const { rows, total, page } = pageOf(
     allRows.filter(
       (r) =>
@@ -84,10 +88,10 @@ export default async function ReportsPage({ searchParams }: PageProps) {
 
       <Totals
         items={[
-          { label: 'Previous balance', value: formatPaiseAsRupees(totals.previous) },
-          { label: 'Billed this month', value: formatPaiseAsRupees(totals.billed) },
-          { label: 'Paid', value: formatPaiseAsRupees(totals.paid) },
-          { label: 'Outstanding', value: formatPaiseAsRupees(totals.outstanding) },
+          { label: 'Previous balance', value: formatPaiseAsRupees(totals.previous), note: customersWith('previousPaise') },
+          { label: 'Billed this month', value: formatPaiseAsRupees(totals.billed), note: customersWith('billedPaise') },
+          { label: 'Paid', value: formatPaiseAsRupees(totals.paid), note: customersWith('paidPaise') },
+          { label: 'Outstanding', value: formatPaiseAsRupees(totals.outstanding), note: customersWith('outstandingPaise') },
         ]}
       />
 

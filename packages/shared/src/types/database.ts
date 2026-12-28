@@ -668,7 +668,7 @@ export interface Database {
       payment_totals: {
         /** Every month when null. */
         Args: { p_month: string | null };
-        Returns: { method: PaymentMethod; payments: number; amount_paise: number }[];
+        Returns: { method: PaymentMethod; payments: number; amount_paise: number; customer_ids: string[] }[];
       };
       delete_bill: {
         Args: { p_bill_id: string };
