@@ -52,6 +52,8 @@ export function GenerateAllCard({
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [ticked, setTicked] = useLeaveOutTicks(month);
+  const checkedDialogRef = useRef<HTMLDialogElement>(null);
+  const [asking, setAsking] = useState<BillToCheck | null>(null);
   const [confirming, startConfirming] = useTransition();
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
@@ -84,6 +86,7 @@ export function GenerateAllCard({
   }
 
   function confirmChecked(bill: BillToCheck) {
+    checkedDialogRef.current?.close();
     startConfirming(async () => {
       try {
         const { error } = await confirmBillCheckedAction(
@@ -221,7 +224,10 @@ export function GenerateAllCard({
                           type="button"
                           aria-label={`No issue with the bill of ${b.full_name}`}
                           disabled={confirming || progress !== null}
-                          onClick={() => confirmChecked(b)}
+                          onClick={() => {
+                            setAsking(b);
+                            checkedDialogRef.current?.showModal();
+                          }}
                         >
                           No issue
                         </PrimaryButton>
@@ -234,6 +240,33 @@ export function GenerateAllCard({
           </div>
         </details>
       ) : null}
+
+      <dialog
+        ref={checkedDialogRef}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-surface p-6 text-left text-text shadow-lg backdrop:bg-black/50"
+      >
+        {asking ? (
+          <div className="flex flex-col gap-4">
+            <h2 className="text-lg font-semibold">No issue with the bill of {asking.full_name}?</h2>
+            <p className="text-sm text-text-secondary">
+              This month: {formatPaiseAsRupees(asking.charges_paise)}. Normal{' '}
+              {monthOver ? 'month' : 'so far'}: {formatPaiseAsRupees(asking.normal_paise)}.
+            </p>
+            <p className="text-sm text-text-secondary">
+              The customer leaves this list, and the bill is generated with the others. It comes back
+              only if something new changes on the bill.
+            </p>
+            <div className="flex flex-wrap justify-end gap-3">
+              <SecondaryButton type="button" onClick={() => checkedDialogRef.current?.close()}>
+                Cancel
+              </SecondaryButton>
+              <PrimaryButton type="button" onClick={() => confirmChecked(asking)}>
+                Yes, no issue
+              </PrimaryButton>
+            </div>
+          </div>
+        ) : null}
+      </dialog>
 
       <dialog
         ref={dialogRef}
