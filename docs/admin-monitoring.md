@@ -4,6 +4,10 @@
 > commands, it is a record of how that stage was built; the rules still hold on the admin website
 > ([`web-admin.md`](web-admin.md)).
 
+> **Changed on 2026-12-29 (owner decision):** a day with no record now counts as delivered from 9 AM
+> India time (`delivered_products`, `listDayReport`), so "no record yet" is no longer shown. The rest
+> of this page describes the earlier rule.
+
 Real dashboard numbers and a daily delivery report, computed from actual `deliveries` records
 — never hardcoded — with the one distinction the checklist is explicit about: a missing
 delivery record is never treated as proof of a missed delivery.

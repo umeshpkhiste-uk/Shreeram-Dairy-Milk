@@ -71,7 +71,7 @@ All under `src/app/(admin)/*` except `/login` — the route group's `layout.tsx`
 | `/` | Dashboard — identical metrics to the mobile app (shared `computeDashboardMetrics`), with a `?date=` date picker (today or any past date — `computeDashboardMetrics`'s `today` param is just "the reference date", so it works unchanged for a historical date; future dates are blocked client-side, `max={today}`). |
 | `/customers`, `/customers/new`, `/customers/[id]` | List/filter/search, create, edit, deactivate/reactivate, customer-specific effective-dated pricing, billing history links. |
 | `/workers` | Worker accounts (create via the Edge Function), routes, route assignment, activate/deactivate — closes a gap neither app had before (no deactivate-worker UI existed anywhere). |
-| `/deliveries` | The daily delivery report — same left-join logic as the mobile app's admin screen, same "no record yet ≠ missed" rule, one row per customer and product. Each customer name links to `/deliveries/[customerId]`. |
+| `/deliveries` | The daily delivery report — same left-join logic as the mobile app's admin screen, but a day with no record counts as delivered from 9 AM (before that: planned), one row per customer and product. Each customer name links to `/deliveries/[customerId]`. |
 | `/deliveries/[customerId]` | Per-customer delivery calendar (added post-launch, admin-website-only, per owner feedback) — see "Per-customer delivery calendar" below. |
 | `/deliveries/sync` | Worker sync: what phones sent and when (late ones marked), each worker's last record, and records that could not be saved. |
 | `/orders` | One-time product orders (paneer, ghee, dahi, etc.) — see "One-time product orders" below. |
@@ -115,7 +115,7 @@ the mobile bill PDF.
 
 `/deliveries/[customerId]` (admin website only — added post-launch per owner request, not built on
 the mobile admin app). A month calendar for one customer: each day colored green (completed/
-partial), red (missed), yellow ("customer informed — no delivery"), or neutral (no record yet);
+partial, or no record from 9 AM on), red (missed), yellow ("not to deliver"), or neutral (not counted);
 clicking a day shows its detail and, unless that day already has a completed/partial delivery, a
 form to mark it yellow with a reason. Below the calendar: a numeric summary (delivered/missed/
 customer-informed/no-record day counts, total litres) for days up to today in the displayed
@@ -130,12 +130,14 @@ app is unchanged, still only ever writes `completed`/`missed` via `submit_delive
 through a dedicated `admin_mark_delivery_skipped(customer_id, delivery_date, reason)` RPC rather
 than `submit_delivery_event`, because that RPC hard-requires the caller to be the customer's own
 assigned worker (by design, for the offline sync path) — wrong for an admin acting on any
-customer. The new RPC: requires `is_admin()`, requires the customer to already have an assigned
-worker (`deliveries.worker_id` is `not null`), requires a reason, and refuses to overwrite a day
+customer. The new RPC: requires `is_admin()`, requires a reason, and refuses to overwrite a day
 that already has a `completed`/`partial` delivery. `skipped` is automatically excluded from
 billing (a skipped day is never charged) and automatically
 satisfies the existing `deliveries` reason-required-unless-completed check constraint — no other
-schema or RPC changed.
+schema or RPC changed. Since 2026-12-29 it also works for a customer without a worker
+(`deliveries.worker_id` is nullable), future days move along when the customer's worker changes, and
+`admin_unmark_delivery_skipped(customer_id, from, to)` undoes it by deleting the rows; phones drop
+their copies on the next sync.
 
 ## One-time product orders
 

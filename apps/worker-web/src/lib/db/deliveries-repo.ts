@@ -149,6 +149,16 @@ export async function applyServerDelivery({ has_conflict, ...d }: ServerDelivery
   });
 }
 
+/** Removes days the admin no longer marks as not to deliver: the server deleted their rows. */
+export async function removeUndoneSkips(sinceDate: string, serverIds: string[]) {
+  await db.transaction('rw', db.local_deliveries, db.sync_outbox, async () => {
+    for (const local of await listLocalDeliveriesSince(sinceDate)) {
+      if (local.status !== 'skipped' || serverIds.includes(local.delivery_id)) continue;
+      if (!(await hasUnsentEvents(local.delivery_id))) await db.local_deliveries.delete(local.delivery_id);
+    }
+  });
+}
+
 /**
  * Records an upload's outcome on the delivery. If the worker edited it again
  * while that upload was in the air, the row stays `pending` for the newer event.

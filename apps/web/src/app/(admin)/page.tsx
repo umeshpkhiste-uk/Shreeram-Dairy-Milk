@@ -1,7 +1,6 @@
 import Link from 'next/link';
 
 import {
-  computeDashboardMetrics,
   firstOfMonth,
   formatBillingMonth,
   formatDateWithWeekday,
@@ -14,7 +13,6 @@ import { listInboxItems, listNotificationItems, type AttentionItem } from '@/lib
 import { getBillingMonthTotals } from '@/lib/data/bills';
 import { listCustomerPage, listCustomers } from '@/lib/data/customers';
 import { DAY_STATUSES, listDayReport, quantityByProduct } from '@/lib/data/day-report';
-import { listDeliveriesForDate } from '@/lib/data/deliveries';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
@@ -30,11 +28,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const date = sp.date && sp.date <= today ? sp.date : today;
   const month = firstOfMonth(today);
 
-  const [activeCustomers, workers, deliveries, milkTypes, report, inbox, notifications, billing, owing] =
+  const [activeCustomers, workers, milkTypes, report, inbox, notifications, billing, owing] =
     await Promise.all([
       listCustomers(supabase, { status: 'active' }),
       listWorkers(supabase),
-      listDeliveriesForDate(supabase, date),
       listAllMilkTypes(supabase),
       listDayReport(supabase, date),
       listInboxItems(supabase),
@@ -47,13 +44,13 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         { page: 1, perPage: 5 },
       ),
     ]);
-  const metrics = computeDashboardMetrics(activeCustomers, workers, deliveries, date);
-  const recorded = report.filter((r) => r.status !== 'no_record').length;
+  const delivered = report.filter((r) => r.status === 'completed' || r.status === 'partial').length;
+  const salesPaise = report.reduce((sum, r) => sum + r.amountPaise, 0);
 
   const attention = [
     ...countByLabel(inbox).map((g) => ({ ...g, href: `/inbox?type=${encodeURIComponent(g.label)}` })),
-    // Today's missed and unrecorded deliveries have their own card below.
-    ...countByLabel(notifications.filter((i) => i.label !== 'Missed' && i.label !== 'No record')).map((g) => ({
+    // Today's missed deliveries have their own card below.
+    ...countByLabel(notifications.filter((i) => i.label !== 'Missed')).map((g) => ({
       ...g,
       href: `/notifications?type=${encodeURIComponent(g.label)}`,
     })),
@@ -61,7 +58,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const progress = [...workers.map((w) => ({ id: w.id as string | null, name: w.fullName })), { id: null, name: 'Not assigned' }]
     .map((w) => {
       const own = report.filter((r) => r.workerId === w.id);
-      return { ...w, due: own.length, done: own.filter((r) => r.status !== 'no_record').length };
+      return { ...w, due: own.length, done: own.filter((r) => r.delivery !== null).length };
     })
     .filter((w) => w.due > 0);
 
@@ -95,8 +92,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             <div>
               <h2 className="font-semibold text-text">Deliveries</h2>
               <p className="text-sm text-text-secondary">
-                {recorded} of {report.length} recorded · estimated sales{' '}
-                {formatPaiseAsRupees(metrics.estimatedSalesPaiseToday)}
+                {delivered} of {report.length} delivered · estimated sales {formatPaiseAsRupees(salesPaise)}
               </p>
             </div>
             <Link href={`/deliveries?date=${date}`} className={buttonClass('info')}>
@@ -206,8 +202,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       </div>
 
       <p className="mt-6 text-sm text-text-secondary">
-        {metrics.activeCustomers} active customers · {metrics.activeWorkers} active workers. &ldquo;No record
-        yet&rdquo; does not mean missed: the worker&rsquo;s phone may not have synced.
+        {activeCustomers.length} active customers · {workers.filter((w) => w.isActive).length} active workers.
+        A day counts as delivered from 9 AM, unless it is marked not to deliver.
       </p>
     </div>
   );

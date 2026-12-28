@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import {
   BILL_STATUS_LABEL,
   BILL_STATUS_TONE,
+  deliveredThrough,
   billAmountDue,
   daysDelivered,
   formatBillingMonth,
@@ -13,7 +14,6 @@ import {
   formatQuantityTotal,
   groupBillItems,
   lastOfMonth,
-  todayInBusinessTimezone,
   unitLabel,
 } from '@shreeram/shared';
 
@@ -66,7 +66,7 @@ export default async function BillDetailPage({ params }: PageProps) {
   const isDraft = bill.status === 'draft';
   const isVoided = bill.status === 'voided';
   // Days after a bill paid mid-month still have to be billed, and a flagged bill generated again.
-  const today = todayInBusinessTimezone();
+  const today = deliveredThrough();
   const monthEnd = lastOfMonth(bill.billing_month);
   const isPaid =
     bill.status === 'paid' &&

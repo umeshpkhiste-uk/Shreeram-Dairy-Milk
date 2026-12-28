@@ -324,7 +324,7 @@ export interface Database {
         Row: {
           id: string;
           customer_id: string;
-          worker_id: string;
+          worker_id: string | null;
           milk_type_id: string;
           delivery_date: string;
           scheduled_quantity_ml: number;
@@ -555,6 +555,21 @@ export interface Database {
       admin_mark_delivery_skipped: {
         Args: { p_customer_id: string; p_delivery_date: string; p_reason: string };
         Returns: Database['public']['Tables']['deliveries']['Row'];
+      };
+      admin_unmark_delivery_skipped: {
+        Args: { p_customer_id: string; p_from: string; p_to: string };
+        Returns: number;
+      };
+      delivered_products: {
+        Args: { p_from: string; p_to: string; p_customer_id?: string };
+        Returns: {
+          customer_id: string;
+          delivery_date: string;
+          milk_type_id: string;
+          quantity_ml: number;
+          amount_paise: number;
+          delivery_id: string | null;
+        }[];
       };
       admin_resolve_delivery_conflict: {
         Args: { p_delivery_id: string; p_event_id: string | null };

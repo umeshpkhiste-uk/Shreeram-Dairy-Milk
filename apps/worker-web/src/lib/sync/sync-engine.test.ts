@@ -303,6 +303,29 @@ describe('runSync', () => {
     expect((await outbox()).map((i) => i.status)).toEqual(['done', 'done']);
   });
 
+  it('a day the admin no longer marks as not to deliver goes from the phone', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const row = {
+      id: 'skip',
+      customer_id: 'c1',
+      delivery_date: day,
+      milk_type_id: 'milk',
+      scheduled_quantity_ml: 1000,
+      delivered_quantity_ml: 0,
+      status: 'skipped',
+      reason: 'Away',
+      device_recorded_at: `${day}T00:00:00Z`,
+      version: 1,
+      has_conflict: false,
+    };
+    (listDeliveriesForWorkerSince as jest.Mock).mockResolvedValue([row]);
+    await runSync();
+    expect(await db.local_deliveries.count()).toBe(1);
+    (listDeliveriesForWorkerSince as jest.Mock).mockResolvedValue([]);
+    await runSync();
+    expect(await db.local_deliveries.count()).toBe(0);
+  });
+
   it('a server row with a different id replaces the local one for that day', async () => {
     await mark('completed');
     (listDeliveriesForWorkerSince as jest.Mock).mockResolvedValue([

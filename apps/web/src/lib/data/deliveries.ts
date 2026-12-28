@@ -1,11 +1,5 @@
-import {
-  mergeDeliveryReport,
-  type DeliveryReportRow,
-  type DeliveryReportStatusFilter,
-} from '@shreeram/shared';
 import type { Database } from '@shreeram/shared';
 
-import { listCustomers } from './customers';
 import type { SupabaseServerClient } from './types';
 
 export type DeliveryRow = Database['public']['Tables']['deliveries']['Row'];
@@ -63,6 +57,43 @@ export async function markDeliverySkipped(
   return data;
 }
 
+/** Undoes "not to deliver" for the days in the range; returns how many days. */
+export async function unmarkDeliverySkipped(
+  supabase: SupabaseServerClient,
+  customerId: string,
+  from: string,
+  to: string,
+): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_unmark_delivery_skipped', {
+    p_customer_id: customerId,
+    p_from: from,
+    p_to: to,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export type DeliveredProduct = Database['public']['Functions']['delivered_products']['Returns'][number];
+
+/**
+ * What counts as delivered, exactly as billed: what a worker recorded, and from
+ * 9 AM every other product due that day (`delivery_id` null).
+ */
+export async function listDeliveredProducts(
+  supabase: SupabaseServerClient,
+  from: string,
+  to: string,
+  customerId?: string,
+): Promise<DeliveredProduct[]> {
+  const { data, error } = await supabase.rpc('delivered_products', {
+    p_from: from,
+    p_to: to,
+    p_customer_id: customerId,
+  });
+  if (error) throw error;
+  return data ?? [];
+}
+
 export type DeliveryEventRow = Database['public']['Tables']['delivery_events']['Row'];
 
 /** The rejected submissions behind a day's conflict flags, newest first. */
@@ -92,30 +123,4 @@ export async function resolveDeliveryConflict(
     p_event_id: eventId,
   });
   if (error) throw error;
-}
-
-export type DeliveryReportFilters = {
-  date: string; // YYYY-MM-DD
-  workerId?: string;
-  routeId?: string;
-  customerSearch?: string;
-  status?: DeliveryReportStatusFilter;
-};
-
-/** The admin daily delivery report. */
-export async function listDailyDeliveryReport(
-  supabase: SupabaseServerClient,
-  filters: DeliveryReportFilters,
-): Promise<DeliveryReportRow[]> {
-  const [customers, deliveries] = await Promise.all([
-    listCustomers(supabase, {
-      status: 'active',
-      workerId: filters.workerId,
-      routeId: filters.routeId,
-      search: filters.customerSearch,
-    }),
-    listDeliveriesForDate(supabase, filters.date),
-  ]);
-
-  return mergeDeliveryReport(customers, deliveries, filters.status ?? null);
 }

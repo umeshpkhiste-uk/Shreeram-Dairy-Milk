@@ -16,7 +16,6 @@ import {
   todayInBusinessTimezone,
   unitLabel,
   whatsappNumber,
-  type DeliveryStatus,
 } from '@shreeram/shared';
 
 import { ActionForm } from '@/components/action-form';
@@ -29,7 +28,8 @@ import {
   listCustomerAreas,
   listCustomerProductsHistory,
 } from '@/lib/data/customers';
-import { listDeliveriesForCustomerInRange } from '@/lib/data/deliveries';
+import { statusesByDay } from '@/lib/data/day-report';
+import { listDeliveredProducts, listDeliveriesForCustomerInRange } from '@/lib/data/deliveries';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listOrdersForCustomer } from '@/lib/data/orders';
 import { getLastPayment } from '@/lib/data/payments';
@@ -53,7 +53,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
   const today = todayInBusinessTimezone();
   const month = firstOfMonth(today);
 
-  const [customer, milkTypes, workers, areas, bills, rates, orders, productChanges, duePaise, lastPayment, deliveries] =
+  const [customer, milkTypes, workers, areas, bills, rates, orders, productChanges, duePaise, lastPayment, deliveries, delivered] =
     await Promise.all([
       getCustomer(supabase, id),
       listAllMilkTypes(supabase),
@@ -66,6 +66,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
       getCustomerDuePaise(supabase, id),
       getLastPayment(supabase, id),
       listDeliveriesForCustomerInRange(supabase, id, month, today),
+      listDeliveredProducts(supabase, month, today, id),
     ]);
   if (!customer) notFound();
 
@@ -104,12 +105,8 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
     };
   });
 
-  const statusesByDay = new Map<string, DeliveryStatus[]>();
-  for (const d of deliveries) {
-    statusesByDay.set(d.delivery_date, [...(statusesByDay.get(d.delivery_date) ?? []), d.status]);
-  }
   const days = { completed: 0, partial: 0, missed: 0, skipped: 0 };
-  for (const statuses of statusesByDay.values()) {
+  for (const statuses of statusesByDay(deliveries, delivered).values()) {
     const status = dayStatus(statuses);
     if (status) days[status] += 1;
   }
@@ -203,13 +200,13 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
 
           <Card>
             <h2 className="text-sm font-medium text-text-secondary">
-              Deliveries recorded in {formatBillingMonth(month)}
+              Days delivered in {formatBillingMonth(month)}
             </h2>
             <dl className="mt-3 grid grid-cols-4 gap-3">
               <DayCount label="Delivered" days={days.completed} />
               <DayCount label="Partial" days={days.partial} />
               <DayCount label="Missed" days={days.missed} />
-              <DayCount label="Informed" days={days.skipped} />
+              <DayCount label="Not to deliver" days={days.skipped} />
             </dl>
             <div className="mt-4 flex justify-end">
               <Link href={`/deliveries/${id}`} className={buttonClass('info')}>

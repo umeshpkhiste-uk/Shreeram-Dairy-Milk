@@ -10,7 +10,11 @@ The checklist leaves several decisions to the implementation. Here's what this a
 why:
 
 - **Fixed daily delivery (owner decision, 2026-11-25; replaces "only recorded deliveries").** Every
-  day from the customer's start date to today is charged at the fixed quantity of each product. A
+  day from the customer's start date to today is charged at the fixed quantity of each product. Today
+  counts from 9 AM India time (owner decision, 2026-12-29; `_delivered_through`), a worker's record at
+  once. Nothing is written for such a day. At 9 AM the `count-daily-bills` job (pg_cron,
+  `_count_daily_bills`) creates this month's missing drafts and brings every draft up to date;
+  generated bills are left as sent. A
   `completed`/`partial` record replaces the fixed quantity; a `missed` record is not charged; a
   `skipped` record (customer informed) clears the whole day, also for a product added later. Days
   the customer was inactive are not charged. An unrecorded day uses the products and

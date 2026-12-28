@@ -14,7 +14,7 @@ import { listActiveMilkTypes } from '@/lib/api/milk-types';
 import { getOwnProfile } from '@/lib/api/profile';
 import { replaceCachedCustomers, replaceCachedMilkTypes } from '@/lib/db/cache-repo';
 import { getLastSyncedAt, getProfile, setLastSyncedAt, setProfile } from '@/lib/db/db';
-import { applyServerDelivery, updateLocalDeliverySyncStatus } from '@/lib/db/deliveries-repo';
+import { applyServerDelivery, removeUndoneSkips, updateLocalDeliverySyncStatus } from '@/lib/db/deliveries-repo';
 import {
   countFailedOutboxItems,
   countPendingOutboxItems,
@@ -231,9 +231,10 @@ async function pullLatestData(workerId: string): Promise<void> {
 
   const sinceDate = new Date();
   sinceDate.setDate(sinceDate.getDate() - 14);
-  await applyServerRows(
-    await listDeliveriesForWorkerSince(workerId, sinceDate.toISOString().slice(0, 10)),
-  );
+  const since = sinceDate.toISOString().slice(0, 10);
+  const rows = await listDeliveriesForWorkerSince(workerId, since);
+  await applyServerRows(rows);
+  await removeUndoneSkips(since, rows.map((d) => d.id));
 }
 
 const FRESH_MS = 60_000;

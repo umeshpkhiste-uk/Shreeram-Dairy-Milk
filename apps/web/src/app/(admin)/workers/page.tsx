@@ -96,7 +96,7 @@ export default async function WorkersPage() {
                       </Link>
                     </td>
                     <td className="px-3 py-3 text-text-secondary tabular-nums">
-                      {today.filter((r) => r.status !== 'no_record').length} of {today.length} recorded
+                      {today.filter((r) => r.delivery !== null).length} of {today.length} recorded
                     </td>
                     <td className="px-3 py-3 text-text-secondary">
                       {last ? formatDateTime(last.server_received_at) : 'None lately'}

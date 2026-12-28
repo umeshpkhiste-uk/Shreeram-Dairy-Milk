@@ -264,8 +264,8 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
                 <td className="px-2 py-2.5 text-text-secondary">{row.customer.locality ?? '—'}</td>
                 <td className="px-2 py-2.5 text-text-secondary">{product?.name ?? 'Product'}</td>
                 <td className="px-2 py-2.5 text-text tabular-nums">
-                  {formatQuantity(row.delivery?.delivered_quantity_ml ?? row.quantity, product?.unit)}
-                  {row.delivery ? null : <span className="block text-text-secondary">planned</span>}
+                  {formatQuantity(row.status === 'planned' ? row.quantity : row.deliveredQuantity, product?.unit)}
+                  {row.status !== 'planned' ? null : <span className="block text-text-secondary">planned</span>}
                 </td>
                 <td className="px-2 py-2.5 text-text-secondary">
                   {row.workerId ? (
@@ -287,7 +287,8 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
       </FilterForm>
 
       <p className="mt-4 text-sm text-text-secondary">
-        &ldquo;No record yet&rdquo; does not mean missed: the worker&rsquo;s phone may not have synced.
+        Every delivery counts as delivered from 9 AM of the day. If a customer does not want milk, open the
+        customer above and mark the day or days as not to deliver.
       </p>
     </div>
   );

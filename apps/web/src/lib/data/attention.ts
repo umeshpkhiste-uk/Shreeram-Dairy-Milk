@@ -4,10 +4,11 @@ import {
   formatDate,
   formatPaiseAsRupees,
   shiftMonth,
+  todayInBusinessTimezone,
 } from '@shreeram/shared';
 
 import { listUnbilledMonths } from './bills';
-import { listDailyDeliveryReport } from './deliveries';
+import { listDeliveriesForDate } from './deliveries';
 import { listAllMilkTypes } from './milk-types';
 import { listPendingPaymentClaims } from './payments';
 import { listSyncFailures } from './sync';
@@ -32,13 +33,15 @@ async function customerNames(supabase: SupabaseServerClient, ids: string[]) {
   return new Map((data ?? []).map((c) => [c.id, c.full_name]));
 }
 
-/** Inbox: payments customers say they made, and bills not generated yet, any month. */
+/** Inbox: payments customers say they made, and bills of finished months not generated
+ * yet. This month's drafts are running totals that grow every day. */
 export async function listInboxItems(supabase: SupabaseServerClient): Promise<AttentionItem[]> {
   const claims = await listPendingPaymentClaims(supabase);
+  const thisMonth = firstOfMonth(todayInBusinessTimezone());
   const { data: bills, error } = await supabase
     .from('monthly_bills')
     .select('*')
-    .or(`status.eq.draft,id.in.(${claims.map((c) => c.bill_id).join(',')})`)
+    .or(`and(status.eq.draft,billing_month.lt.${thisMonth}),id.in.(${claims.map((c) => c.bill_id).join(',')})`)
     .order('billing_month', { ascending: false });
   if (error) throw error;
 
@@ -75,19 +78,19 @@ export async function listInboxItems(supabase: SupabaseServerClient): Promise<At
 }
 
 /** Notifications: delivery conflicts, flagged bills, months not billed, records
- * workers' phones could not save, and today's missed or unrecorded deliveries. */
+ * workers' phones could not save, and today's missed deliveries. */
 export async function listNotificationItems(
   supabase: SupabaseServerClient,
   today: string,
 ): Promise<AttentionItem[]> {
-  const [conflicts, flagged, report, milkTypes, unbilled, failures] = await Promise.all([
+  const [conflicts, flagged, todays, milkTypes, unbilled, failures] = await Promise.all([
     supabase
       .from('deliveries')
       .select('*')
       .eq('has_conflict', true)
       .order('delivery_date', { ascending: false }),
     supabase.from('monthly_bills').select('*').eq('flagged_for_review', true).neq('status', 'voided'),
-    listDailyDeliveryReport(supabase, { date: today }),
+    listDeliveriesForDate(supabase, today),
     listAllMilkTypes(supabase),
     // shortcut: the last two finished months, because this runs on every page; the bill page checks all.
     listUnbilledMonths(supabase, shiftMonth(firstOfMonth(today), -2)),
@@ -96,7 +99,9 @@ export async function listNotificationItems(
   if (conflicts.error) throw conflicts.error;
   if (flagged.error) throw flagged.error;
 
+  const missed = todays.filter((d) => d.status === 'missed');
   const names = await customerNames(supabase, [
+    ...missed.map((d) => d.customer_id),
     ...conflicts.data.map((d) => d.customer_id),
     ...flagged.data.map((b) => b.customer_id),
     ...unbilled.map((u) => u.customer_id),
@@ -149,21 +154,15 @@ export async function listNotificationItems(
         tone: 'warning',
       }),
     ),
-    ...report
-      .filter((row) => row.delivery === null || row.delivery.status === 'missed')
-      .map(
-        ({ customer, milkTypeId, delivery }): AttentionItem => ({
-          id: `today-${customer.id}-${milkTypeId}`,
-          title: customer.full_name,
-          detail: `${productName(milkTypeId)}: ${
-            delivery
-              ? (delivery.reason ?? 'Marked not delivered today')
-              : 'No delivery recorded yet today'
-          }`,
-          href: calendarHref(customer.id, today),
-          label: delivery ? 'Missed' : 'No record',
-          tone: delivery ? 'danger' : 'neutral',
-        }),
-      ),
+    ...missed.map(
+      (d): AttentionItem => ({
+        id: `today-${d.customer_id}-${d.milk_type_id}`,
+        title: names.get(d.customer_id) ?? 'Customer',
+        detail: `${productName(d.milk_type_id)}: ${d.reason ?? 'Marked not delivered today'}`,
+        href: calendarHref(d.customer_id, today),
+        label: 'Missed',
+        tone: 'danger',
+      }),
+    ),
   ];
 }

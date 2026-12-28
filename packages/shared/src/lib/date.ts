@@ -3,6 +3,16 @@ export function todayInBusinessTimezone(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
+/** From this hour in India a day counts as delivered, unless it is marked otherwise. */
+const DELIVERED_FROM_HOUR = 9;
+
+/** The last day that counts as delivered without a record. Same rule as `_delivered_through` in the database. */
+export function deliveredThrough(now = new Date()): string {
+  return new Date(now.getTime() - DELIVERED_FROM_HOUR * 3_600_000).toLocaleDateString('en-CA', {
+    timeZone: 'Asia/Kolkata',
+  });
+}
+
 export function shiftDate(date: string, deltaDays: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + deltaDays);

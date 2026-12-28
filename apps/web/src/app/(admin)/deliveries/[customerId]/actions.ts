@@ -9,6 +9,7 @@ import {
   listDeliveriesForCustomerInRange,
   markDeliverySkipped,
   resolveDeliveryConflict,
+  unmarkDeliverySkipped,
 } from '@/lib/data/deliveries';
 import { createClient } from '@/lib/supabase/server';
 
@@ -49,6 +50,27 @@ export async function markSkippedAction(
     const saved = day > date ? `Marked up to ${formatDate(shiftDate(day, -1))} only. ` : '';
     revalidatePath(`/deliveries/${customerId}`);
     return { error: saved + errorMessage(err, 'Failed to mark the day.') };
+  }
+  revalidatePath(`/deliveries/${customerId}`);
+  redirect(`/deliveries/${customerId}?month=${month}&day=${date}`, RedirectType.replace);
+}
+
+export async function unmarkSkippedAction(
+  customerId: string,
+  date: string,
+  month: string,
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const until = String(formData.get('until') ?? '') || date;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < date) {
+    return { error: `Choose a last day on or after ${formatDate(date)}.` };
+  }
+  const supabase = await createClient();
+  try {
+    await unmarkDeliverySkipped(supabase, customerId, date, until);
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to undo the day.') };
   }
   revalidatePath(`/deliveries/${customerId}`);
   redirect(`/deliveries/${customerId}?month=${month}&day=${date}`, RedirectType.replace);

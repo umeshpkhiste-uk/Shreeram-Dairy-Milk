@@ -6,6 +6,7 @@ import {
   BILL_STATUS_TONE,
   dayProducts,
   dayStatus,
+  deliveredThrough,
   type DeliveryStatus,
   firstOfMonth,
   formatDateTime,
@@ -14,7 +15,6 @@ import {
   formatQuantity,
   formatQuantityTotal,
   lastOfMonth,
-  type ProductUnit,
   shiftDate,
   shiftMonth,
   todayInBusinessTimezone,
@@ -30,9 +30,12 @@ import {
   WarningButton,
 } from '@/components/ui';
 import { listBillsForCustomer } from '@/lib/data/bills';
+import { statusesByDay } from '@/lib/data/day-report';
 import {
   listConflictingEvents,
+  listDeliveredProducts,
   listDeliveriesForCustomerInRange,
+  type DeliveredProduct,
   type DeliveryRow,
 } from '@/lib/data/deliveries';
 import { getCustomer } from '@/lib/data/customers';
@@ -41,7 +44,7 @@ import { createClient } from '@/lib/supabase/server';
 
 import { BackButton } from '../../billing/[id]/back-button';
 
-import { createBillForMonthAction, markSkippedAction, resolveConflictAction } from './actions';
+import { createBillForMonthAction, markSkippedAction, resolveConflictAction, unmarkSkippedAction } from './actions';
 
 type PageProps = {
   params: Promise<{ customerId: string }>;
@@ -52,7 +55,7 @@ const STATUS_LABEL: Record<DeliveryStatus, string> = {
   completed: 'Delivered',
   partial: 'Partial',
   missed: 'Missed',
-  skipped: 'Customer informed — no delivery',
+  skipped: 'Not to deliver',
 };
 
 const STATUS_TONE: Record<DeliveryStatus, 'success' | 'warning' | 'danger' | 'neutral'> = {
@@ -62,12 +65,12 @@ const STATUS_TONE: Record<DeliveryStatus, 'success' | 'warning' | 'danger' | 'ne
   skipped: 'warning',
 };
 
-const DAY_CELL_CLASS: Record<DeliveryStatus | 'no_record' | 'future', string> = {
+const DAY_CELL_CLASS: Record<DeliveryStatus | 'not_counted' | 'future', string> = {
   completed: 'bg-success-bg text-success border-transparent',
   partial: 'bg-warning-bg text-warning border-transparent',
   missed: 'bg-danger-bg text-danger border-transparent',
   skipped: 'bg-warning-bg text-warning border-transparent',
-  no_record: 'bg-surface text-text-secondary border-border hover:bg-surface-muted',
+  not_counted: 'bg-surface text-text-secondary border-border hover:bg-surface-muted',
   future: 'bg-surface text-text-secondary/40 border-border/60',
 };
 
@@ -96,9 +99,10 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
   const day = sp.day ?? (month === firstOfMonth(today) ? today : null);
 
   const supabase = await createClient();
-  const [customer, deliveries, bills, milkTypes] = await Promise.all([
+  const [customer, deliveries, delivered, bills, milkTypes] = await Promise.all([
     getCustomer(supabase, customerId),
     listDeliveriesForCustomerInRange(supabase, customerId, month, lastOfMonth(month)),
+    listDeliveredProducts(supabase, month, lastOfMonth(month), customerId),
     listBillsForCustomer(supabase, customerId),
     listAllMilkTypes(supabase),
   ]);
@@ -110,8 +114,8 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
   for (const d of deliveries) {
     entriesByDate.set(d.delivery_date, [...(entriesByDate.get(d.delivery_date) ?? []), d]);
   }
-  const statusOn = (date: string) =>
-    dayStatus((entriesByDate.get(date) ?? []).map((d) => d.status));
+  const statuses = statusesByDay(deliveries, delivered);
+  const statusOn = (date: string) => dayStatus(statuses.get(date) ?? []);
   const grid = buildMonthGrid(month);
 
   const monthLabel = new Date(`${month}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -121,24 +125,11 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
   });
 
   const countedThrough = month <= firstOfMonth(today) ? (month === firstOfMonth(today) ? today : lastOfMonth(month)) : null;
-  const summary = { completed: 0, partial: 0, missed: 0, skipped: 0, noRecord: 0, daysDelivered: 0 };
-  const delivered: { quantity: number; unit: ProductUnit | undefined }[] = [];
+  const summary = { completed: 0, partial: 0, missed: 0, skipped: 0, notCounted: 0 };
   if (countedThrough) {
-    for (let d = month; d <= countedThrough; d = shiftDate(d, 1)) {
-      const entries = entriesByDate.get(d) ?? [];
-      if (entries.length === 0) summary.noRecord += 1;
-      if (entries.some((e) => e.status === 'completed' || e.status === 'partial')) {
-        summary.daysDelivered += 1;
-      }
-      for (const entry of entries) {
-        summary[entry.status] += 1;
-        delivered.push({
-          quantity: entry.delivered_quantity_ml,
-          unit: productById.get(entry.milk_type_id)?.unit,
-        });
-      }
-    }
+    for (let d = month; d <= countedThrough; d = shiftDate(d, 1)) summary[statusOn(d) ?? 'notCounted'] += 1;
   }
+  const daysDelivered = summary.completed + summary.partial;
 
   const bill =
     bills.find((b) => b.billing_month === month && b.status !== 'voided') ??
@@ -150,8 +141,15 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
     day && selectedEntries.some((e) => e.has_conflict)
       ? await listConflictingEvents(supabase, customerId, day)
       : [];
-  const selectedProducts =
-    day === today ? dayProducts(customer, selectedEntries) : recordedProducts(selectedEntries);
+  const counted = !!day && day <= deliveredThrough();
+  const selectedProducts = !day
+    ? []
+    : counted
+      ? countedProducts(selectedEntries, delivered.filter((d) => d.delivery_date === day))
+      : customer.status === 'active' && customer.delivery_start_date <= day
+        ? dayProducts(customer, selectedEntries)
+        : countedProducts(selectedEntries, []);
+  const markedSkipped = selectedEntries.some((e) => e.status === 'skipped');
   const canMarkSkipped =
     !!day && !selectedEntries.some((e) => e.status === 'completed' || e.status === 'partial');
 
@@ -197,10 +195,10 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
               <div key={i} className="grid grid-cols-7 gap-1">
                 {week.map((date, j) => {
                   if (!date) return <div key={j} className="aspect-square" />;
-                  const isFuture = date > today;
-                  const key: DeliveryStatus | 'no_record' | 'future' = isFuture
+                  const isFuture = date > today && !statusOn(date);
+                  const key: DeliveryStatus | 'not_counted' | 'future' = isFuture
                     ? 'future'
-                    : (statusOn(date) ?? 'no_record');
+                    : (statusOn(date) ?? 'not_counted');
                   const isSelected = date === day;
                   const isToday = date === today;
                   return (
@@ -226,8 +224,8 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
           <div className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-text-secondary">
             <LegendDot className="bg-success-bg" label="Delivered" />
             <LegendDot className="bg-danger-bg" label="Missed" />
-            <LegendDot className="bg-warning-bg" label="Partial / customer informed" />
-            <LegendDot className="border border-border bg-surface" label="No record" />
+            <LegendDot className="bg-warning-bg" label="Not to deliver / partial" />
+            <LegendDot className="border border-border bg-surface" label="Not counted" />
           </div>
         </div>
       </Card>
@@ -239,7 +237,7 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
             <h2 className="text-lg font-semibold text-text">
               {formatDateWithWeekday(day)}
             </h2>
-            {selectedProducts.length === 0 ? <Badge label="No record" tone="neutral" /> : null}
+            {selectedProducts.length === 0 ? <Badge label="No delivery due" tone="neutral" /> : null}
           </div>
           <ul className="mb-3 flex flex-col gap-2">
             {selectedProducts.map(({ milkTypeId, quantity, delivery }) => {
@@ -250,12 +248,11 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
                     <span className="text-text">
                       {product?.name ?? 'Product'} ·{' '}
                       {formatQuantity(delivery?.delivered_quantity_ml ?? quantity, product?.unit)}
-                      {delivery ? '' : ' scheduled'}
                     </span>
                     {delivery ? (
                       <Badge label={STATUS_LABEL[delivery.status]} tone={STATUS_TONE[delivery.status]} />
                     ) : (
-                      <Badge label="No record" tone="neutral" />
+                      <Badge label={counted ? 'Delivered' : 'Planned'} tone={counted ? 'success' : 'neutral'} />
                     )}
                   </div>
                   {delivery?.reason ? (
@@ -309,42 +306,43 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
             </div>
           ))}
 
-          {canMarkSkipped ? (
+          {markedSkipped ? (
+            <ActionForm
+              action={unmarkSkippedAction.bind(null, customerId, day, month)}
+              className="flex flex-col gap-2"
+            >
+              <h3 className="mt-2 border-t border-border pt-4 font-semibold text-text">Deliver after all?</h3>
+              <UntilField day={day} label="Undo until, including that day">
+                Choose a later day to undo several days at once. These days are charged as usual again.
+              </UntilField>
+              <div className="flex justify-end">
+                <PrimaryButton type="submit">Deliver as usual</PrimaryButton>
+              </div>
+            </ActionForm>
+          ) : canMarkSkipped ? (
             <ActionForm
               action={markSkippedAction.bind(null, customerId, day, month)}
               className="flex flex-col gap-2"
             >
               <h3 className="mt-2 border-t border-border pt-4 font-semibold text-text">Customer said not to deliver?</h3>
+              <UntilField day={day} label="No delivery until, including that day">
+                For several days, choose the last one. These days are not charged.
+              </UntilField>
               <label className="flex flex-col gap-1 text-sm font-medium text-text">
-                No delivery until, including that day
-                <input
-                  type="date"
-                  name="until"
-                  required
-                  min={day}
-                  defaultValue={day}
-                  className="w-fit rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-                />
-                <span className="font-normal text-text-secondary">
-                  For a holiday, choose the last day away. These days are not charged.
-                </span>
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium text-text">
-                Reason (shown to the business, e.g. &ldquo;Customer on vacation till 5th&rdquo;)
+                Reason (optional, e.g. &ldquo;On vacation till 5th&rdquo;)
                 <input
                   name="reason"
-                  defaultValue={selectedEntries[0]?.reason ?? ''}
                   placeholder="Customer informed — no delivery"
                   className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
                 />
               </label>
               <div className="flex justify-end">
-                <WarningButton type="submit">Mark &ldquo;customer informed — no delivery&rdquo;</WarningButton>
+                <WarningButton type="submit">Mark as not to deliver</WarningButton>
               </div>
             </ActionForm>
           ) : (
             <p className="text-sm text-text-secondary">
-              This day already has a recorded delivery — it can&rsquo;t be marked skipped here.
+              A worker recorded this delivery, so it can&rsquo;t be marked as not to deliver here.
             </p>
           )}
         </Card>
@@ -361,18 +359,21 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
         </h2>
         {countedThrough ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Delivered" value={summary.completed + summary.partial} />
+            <Stat label="Days delivered" value={daysDelivered} />
             <Stat label="Missed" value={summary.missed} />
-            <Stat label="Customer informed" value={summary.skipped} />
-            <Stat label="Days with no record" value={summary.noRecord} />
+            <Stat label="Not to deliver" value={summary.skipped} />
+            <Stat label="Not counted" value={summary.notCounted} />
           </div>
         ) : (
           <p className="text-sm text-text-secondary">This month hasn&rsquo;t started yet.</p>
         )}
         {countedThrough ? (
           <p className="mt-3 text-sm text-text-secondary">
-            Total delivered: {formatQuantityTotal(delivered)} across{' '}
-            {summary.daysDelivered} day{summary.daysDelivered === 1 ? '' : 's'}.
+            Total delivered:{' '}
+            {formatQuantityTotal(
+              delivered.map((d) => ({ quantity: d.quantity_ml, unit: productById.get(d.milk_type_id)?.unit })),
+            )}{' '}
+            across {daysDelivered} day{daysDelivered === 1 ? '' : 's'}. A day counts as delivered from 9 AM.
           </p>
         ) : null}
       </Card>
@@ -411,13 +412,35 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
   );
 }
 
-/** A past day shows what was recorded: the customer's products may have changed since. */
-function recordedProducts(entries: DeliveryRow[]) {
-  return entries.map((delivery) => ({
-    milkTypeId: delivery.milk_type_id,
-    quantity: delivery.scheduled_quantity_ml,
-    delivery,
-  }));
+/** What was recorded that day, and what counts as delivered without a record. */
+function countedProducts(entries: DeliveryRow[], delivered: DeliveredProduct[]) {
+  return [
+    ...entries.map((delivery) => ({
+      milkTypeId: delivery.milk_type_id,
+      quantity: delivery.scheduled_quantity_ml,
+      delivery,
+    })),
+    ...delivered
+      .filter((d) => d.delivery_id === null)
+      .map((d) => ({ milkTypeId: d.milk_type_id, quantity: d.quantity_ml, delivery: null })),
+  ];
+}
+
+function UntilField({ day, label, children }: { day: string; label: string; children: string }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm font-medium text-text">
+      {label}
+      <input
+        type="date"
+        name="until"
+        required
+        min={day}
+        defaultValue={day}
+        className="w-fit rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+      />
+      <span className="font-normal text-text-secondary">{children}</span>
+    </label>
+  );
 }
 
 function ConflictRecord({

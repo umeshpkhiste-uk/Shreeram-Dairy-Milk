@@ -13,7 +13,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     <div>
       <PageHeader
         title="Notifications"
-        description="Delivery conflicts, flagged bills, and today's missed or unrecorded deliveries."
+        description="Delivery conflicts, flagged bills, and today's missed deliveries."
       />
       {items.length === 0 ? (
         <EmptyState title="All clear" description="Nothing needs your attention." />
