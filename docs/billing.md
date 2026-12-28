@@ -36,6 +36,8 @@ why:
 - **A customer's "Amount due" grows every day at 9 AM** (owner decision, 2026-12-29; `customer_list`):
   every bill's balance, drafts included, plus this month's delivered days that are on no bill yet,
   such as those after a bill was generated early. The generated bill itself stays as sent.
+- **A customer who starts mid-month is charged from the start date only.** Correcting the start date
+  updates draft bills at once; a generated bill is flagged to be generated again.
 - **A finished month with charges and no bill** is in no balance: it shows on the bill page and in
   Notifications (`list_unbilled_months`).
 - **A rate set with an earlier start date** also counts for recorded days; a generated bill that it,
