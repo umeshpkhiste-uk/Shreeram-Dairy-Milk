@@ -28,6 +28,7 @@ export default function TodayRoutePage() {
       today === null
         ? undefined
         : {
+            today,
             customers: await listCachedCustomers(),
             milkTypes: await getCachedMilkTypes(),
             deliveries: await listLocalDeliveriesForDate(today),
@@ -38,6 +39,18 @@ export default function TodayRoutePage() {
   if (!data || (data.customers.length === 0 && sync.phase === 'syncing')) {
     return <LoadingState label="Loading today’s route…" />;
   }
+
+  // A customer on alternate days is left out on the days between.
+  const route = data.customers
+    .map((customer) => ({
+      customer,
+      products: dayProducts(
+        customer,
+        data.deliveries.filter((d) => d.customer_id === customer.id),
+        data.today,
+      ),
+    }))
+    .filter(({ products }) => products.length > 0);
 
   return (
     <>
@@ -64,12 +77,10 @@ export default function TodayRoutePage() {
             description="Connect to the internet once to download your route."
           />
         )
+      ) : route.length === 0 ? (
+        <EmptyState title="No deliveries today" description="Your customers are on alternate days." />
       ) : (
-        data.customers.map((customer) => {
-          const products = dayProducts(
-            customer,
-            data.deliveries.filter((d) => d.customer_id === customer.id),
-          );
+        route.map(({ customer, products }) => {
           const recorded = products.flatMap((p) => p.delivery ?? []);
           const status =
             recorded.length < products.length ? null : dayStatus(recorded.map((d) => d.status));

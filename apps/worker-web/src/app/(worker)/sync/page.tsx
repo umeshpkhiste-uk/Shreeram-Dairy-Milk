@@ -61,7 +61,7 @@ export default function SyncStatusPage() {
 
   if (!data || !today) return <LoadingState label="Loading sync status…" />;
 
-  const summary = summarizeTodayDeliveries(data.customers, data.deliveries);
+  const summary = summarizeTodayDeliveries(data.customers, data.deliveries, today);
   const deliveredByProduct = Object.entries(summary.deliveredMlByMilkType).map(
     ([id, quantity]) => [id, { quantity, unit: data.milkTypes[id]?.unit }] as const,
   );
@@ -69,6 +69,7 @@ export default function SyncStatusPage() {
     dayProducts(
       customer,
       data.deliveries.filter((d) => d.customer_id === customer.id),
+      today,
     ).map((product) => ({ customer, ...product })),
   );
 

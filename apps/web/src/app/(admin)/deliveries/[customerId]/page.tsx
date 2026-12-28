@@ -2,13 +2,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import {
+  alternateDay,
   BILL_STATUS_LABEL,
   BILL_STATUS_TONE,
+  customerProducts,
   dayProducts,
   dayStatus,
   deliveredThrough,
   type DeliveryStatus,
   firstOfMonth,
+  formatDate,
   formatDateTime,
   formatDateWithWeekday,
   formatPaiseAsRupees,
@@ -26,12 +29,15 @@ import {
   buttonClass,
   Card,
   EmptyState,
+  InfoButton,
   PrimaryButton,
+  SecondaryButton,
   WarningButton,
 } from '@/components/ui';
 import { listBillsForCustomer } from '@/lib/data/bills';
 import { statusesByDay } from '@/lib/data/day-report';
 import {
+  listAlternateDays,
   listConflictingEvents,
   listDeliveredProducts,
   listDeliveriesForCustomerInRange,
@@ -44,7 +50,15 @@ import { createClient } from '@/lib/supabase/server';
 
 import { BackButton } from '../../billing/[id]/back-button';
 
-import { createBillForMonthAction, markSkippedAction, resolveConflictAction, unmarkSkippedAction } from './actions';
+import {
+  createBillForMonthAction,
+  markSkippedAction,
+  resolveConflictAction,
+  setAlternateDaysAction,
+  stopAlternateDaysAction,
+  unmarkSkippedAction,
+} from './actions';
+import { DateRange } from './date-range';
 
 type PageProps = {
   params: Promise<{ customerId: string }>;
@@ -65,13 +79,14 @@ const STATUS_TONE: Record<DeliveryStatus, 'success' | 'warning' | 'danger' | 'ne
   skipped: 'warning',
 };
 
-const DAY_CELL_CLASS: Record<DeliveryStatus | 'not_counted' | 'future', string> = {
+const DAY_CELL_CLASS: Record<DeliveryStatus | 'not_counted' | 'future' | 'alternate', string> = {
   completed: 'bg-success-bg text-success border-transparent',
   partial: 'bg-warning-bg text-warning border-transparent',
   missed: 'bg-danger-bg text-danger border-transparent',
   skipped: 'bg-warning-bg text-warning border-transparent',
   not_counted: 'bg-surface text-text-secondary border-border hover:bg-surface-muted',
   future: 'bg-surface text-text-secondary/40 border-border/60',
+  alternate: 'bg-surface text-primary border-primary',
 };
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -99,12 +114,13 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
   const day = sp.day ?? (month === firstOfMonth(today) ? today : null);
 
   const supabase = await createClient();
-  const [customer, deliveries, delivered, bills, milkTypes] = await Promise.all([
+  const [customer, deliveries, delivered, bills, milkTypes, alternateDays] = await Promise.all([
     getCustomer(supabase, customerId),
     listDeliveriesForCustomerInRange(supabase, customerId, month, lastOfMonth(month)),
     listDeliveredProducts(supabase, month, lastOfMonth(month), customerId),
     listBillsForCustomer(supabase, customerId),
     listAllMilkTypes(supabase),
+    listAlternateDays(supabase, customerId),
   ]);
   const productById = new Map(milkTypes.map((m) => [m.id, m]));
 
@@ -117,6 +133,13 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
   const statuses = statusesByDay(deliveries, delivered);
   const statusOn = (date: string) => dayStatus(statuses.get(date) ?? []);
   const grid = buildMonthGrid(month);
+  const products = customerProducts(customer);
+  const isDue = (date: string) => customer.status === 'active' && customer.delivery_start_date <= date;
+  /** A coming day on which an item on alternate days is delivered. */
+  const isAlternateDue = (date: string) =>
+    date > deliveredThrough() &&
+    isDue(date) &&
+    products.some((p) => alternateDay(alternateDays, p.milkTypeId, date) === 'due');
 
   const monthLabel = new Date(`${month}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'long',
@@ -146,9 +169,18 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
     ? []
     : counted
       ? countedProducts(selectedEntries, delivered.filter((d) => d.delivery_date === day))
-      : customer.status === 'active' && customer.delivery_start_date <= day
-        ? dayProducts(customer, selectedEntries)
+      : isDue(day)
+        ? dayProducts({ ...customer, alternate_days: alternateDays }, selectedEntries, day)
         : countedProducts(selectedEntries, []);
+  // An item's alternate days that hold on the chosen day, or start later.
+  const planByItem = new Map(
+    alternateDays
+      .filter((a) => !!day && (a.last_day === null || a.last_day >= day))
+      .reverse()
+      .map((a) => [a.milk_type_id, a]),
+  );
+  const alternateItems = products.filter((p) => planByItem.has(p.milkTypeId));
+  const dailyItems = products.filter((p) => !planByItem.has(p.milkTypeId));
   const markedSkipped = selectedEntries.some((e) => e.status === 'skipped');
   const canMarkSkipped =
     !!day && !selectedEntries.some((e) => e.status === 'completed' || e.status === 'partial');
@@ -196,9 +228,9 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
                 {week.map((date, j) => {
                   if (!date) return <div key={j} className="aspect-square" />;
                   const isFuture = date > today && !statusOn(date);
-                  const key: DeliveryStatus | 'not_counted' | 'future' = isFuture
-                    ? 'future'
-                    : (statusOn(date) ?? 'not_counted');
+                  const key: keyof typeof DAY_CELL_CLASS =
+                    statusOn(date) ??
+                    (isAlternateDue(date) ? 'alternate' : isFuture ? 'future' : 'not_counted');
                   const isSelected = date === day;
                   const isToday = date === today;
                   return (
@@ -226,6 +258,9 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
             <LegendDot className="bg-danger-bg" label="Missed" />
             <LegendDot className="bg-warning-bg" label="Not to deliver / partial" />
             <LegendDot className="border border-border bg-surface" label="Not counted" />
+            {alternateDays.length > 0 ? (
+              <LegendDot className="border border-primary bg-surface" label="Alternate day planned" />
+            ) : null}
           </div>
         </div>
       </Card>
@@ -306,28 +341,81 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
             </div>
           ))}
 
+          <section className="mb-4 flex flex-col gap-3 border-t border-border pt-4">
+            <h3 className="font-semibold text-text">Alternate days delivery</h3>
+            {alternateItems.map(({ milkTypeId }) => {
+              const plan = planByItem.get(milkTypeId)!;
+              return (
+                <ActionForm
+                  key={milkTypeId}
+                  action={stopAlternateDaysAction.bind(null, customerId, milkTypeId, day)}
+                  className="flex flex-col gap-2"
+                >
+                  <p className="text-sm text-text">
+                    <span className="font-medium">{productById.get(milkTypeId)?.name ?? 'Product'}</span>: every
+                    second day from {formatDate(plan.first_day)}
+                    {plan.last_day ? ` to ${formatDate(plan.last_day)}` : ', every month until you stop it'}
+                  </p>
+                  <div className="flex justify-end">
+                    <SecondaryButton type="submit">Deliver daily again from {formatDate(day)}</SecondaryButton>
+                  </div>
+                </ActionForm>
+              );
+            })}
+            {dailyItems.length > 0 ? (
+              <ActionForm action={setAlternateDaysAction.bind(null, customerId)} className="flex flex-col gap-2">
+                <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
+                  <legend className="sr-only">Items to deliver on alternate days</legend>
+                  {dailyItems.map(({ milkTypeId, quantity }) => {
+                    const product = productById.get(milkTypeId);
+                    return (
+                      <label key={milkTypeId} className="flex items-center gap-2 text-sm font-medium text-text">
+                        <input
+                          type="checkbox"
+                          name="item"
+                          value={milkTypeId}
+                          defaultChecked={products.length === 1}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        {product?.name ?? 'Product'} · {formatQuantity(quantity, product?.unit)}
+                      </label>
+                    );
+                  })}
+                </fieldset>
+                <DateRange day={day} openEnd />
+                <p className="text-sm text-text-secondary">
+                  Delivered on the first day and then every second day; the days between are not charged.
+                  Leave the last day empty to continue every month.
+                </p>
+                <div className="flex justify-end">
+                  <InfoButton type="submit">Mark alternate days delivery</InfoButton>
+                </div>
+              </ActionForm>
+            ) : null}
+          </section>
+
           {markedSkipped ? (
             <ActionForm
-              action={unmarkSkippedAction.bind(null, customerId, day, month)}
+              action={unmarkSkippedAction.bind(null, customerId)}
               className="flex flex-col gap-2"
             >
-              <h3 className="mt-2 border-t border-border pt-4 font-semibold text-text">Deliver after all?</h3>
-              <UntilField day={day} label="Undo until, including that day">
-                Choose a later day to undo several days at once. These days are charged as usual again.
-              </UntilField>
+              <h3 className="border-t border-border pt-4 font-semibold text-text">Deliver after all?</h3>
+              <DateRange day={day} />
+              <p className="text-sm text-text-secondary">
+                Both days are included. These days are charged as usual again.
+              </p>
               <div className="flex justify-end">
                 <PrimaryButton type="submit">Deliver as usual</PrimaryButton>
               </div>
             </ActionForm>
           ) : canMarkSkipped ? (
             <ActionForm
-              action={markSkippedAction.bind(null, customerId, day, month)}
+              action={markSkippedAction.bind(null, customerId)}
               className="flex flex-col gap-2"
             >
-              <h3 className="mt-2 border-t border-border pt-4 font-semibold text-text">Customer said not to deliver?</h3>
-              <UntilField day={day} label="No delivery until, including that day">
-                For several days, choose the last one. These days are not charged.
-              </UntilField>
+              <h3 className="border-t border-border pt-4 font-semibold text-text">Customer said not to deliver?</h3>
+              <DateRange day={day} />
+              <p className="text-sm text-text-secondary">Both days are included. These days are not charged.</p>
               <label className="flex flex-col gap-1 text-sm font-medium text-text">
                 Reason (optional, e.g. &ldquo;On vacation till 5th&rdquo;)
                 <input
@@ -424,23 +512,6 @@ function countedProducts(entries: DeliveryRow[], delivered: DeliveredProduct[]) 
       .filter((d) => d.delivery_id === null)
       .map((d) => ({ milkTypeId: d.milk_type_id, quantity: d.quantity_ml, delivery: null })),
   ];
-}
-
-function UntilField({ day, label, children }: { day: string; label: string; children: string }) {
-  return (
-    <label className="flex flex-col gap-1 text-sm font-medium text-text">
-      {label}
-      <input
-        type="date"
-        name="until"
-        required
-        min={day}
-        defaultValue={day}
-        className="w-fit rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
-      />
-      <span className="font-normal text-text-secondary">{children}</span>
-    </label>
-  );
 }
 
 function ConflictRecord({

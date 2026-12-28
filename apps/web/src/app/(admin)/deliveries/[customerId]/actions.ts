@@ -1,6 +1,6 @@
 'use server';
 
-import { errorMessage, formatDate, shiftDate } from '@shreeram/shared';
+import { errorMessage, firstOfMonth, formatDate, shiftDate } from '@shreeram/shared';
 import { revalidatePath } from 'next/cache';
 import { redirect, RedirectType } from 'next/navigation';
 
@@ -9,6 +9,8 @@ import {
   listDeliveriesForCustomerInRange,
   markDeliverySkipped,
   resolveDeliveryConflict,
+  setAlternateDays,
+  stopAlternateDays,
   unmarkDeliverySkipped,
 } from '@/lib/data/deliveries';
 import { createClient } from '@/lib/supabase/server';
@@ -17,18 +19,32 @@ type ActionState = { error: string | null };
 
 const MAX_SKIPPED_DAYS = 62;
 
+const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** The form's date range, or what is wrong with it. */
+function readRange(formData: FormData): { date: string; until: string } | { error: string } {
+  const date = String(formData.get('from') ?? '');
+  const until = String(formData.get('until') ?? '');
+  if (!isDate(date)) return { error: 'Choose the first day.' };
+  if (!isDate(until) || until < date) return { error: `Choose a last day on or after ${formatDate(date)}.` };
+  return { date, until };
+}
+
+/** Back to the calendar, on the first of the changed days. */
+function showDay(customerId: string, date: string): never {
+  revalidatePath(`/deliveries/${customerId}`);
+  redirect(`/deliveries/${customerId}?month=${firstOfMonth(date)}&day=${date}`, RedirectType.replace);
+}
+
 export async function markSkippedAction(
   customerId: string,
-  date: string,
-  month: string,
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const reason = String(formData.get('reason') ?? '').trim() || 'Customer informed — no delivery';
-  const until = String(formData.get('until') ?? '') || date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < date) {
-    return { error: `Choose a last day on or after ${formatDate(date)}.` };
-  }
+  const range = readRange(formData);
+  if ('error' in range) return range;
+  const { date, until } = range;
   if (until >= shiftDate(date, MAX_SKIPPED_DAYS)) {
     return { error: `Mark at most ${MAX_SKIPPED_DAYS} days at a time.` };
   }
@@ -51,29 +67,60 @@ export async function markSkippedAction(
     revalidatePath(`/deliveries/${customerId}`);
     return { error: saved + errorMessage(err, 'Failed to mark the day.') };
   }
-  revalidatePath(`/deliveries/${customerId}`);
-  redirect(`/deliveries/${customerId}?month=${month}&day=${date}`, RedirectType.replace);
+  showDay(customerId, date);
 }
 
 export async function unmarkSkippedAction(
   customerId: string,
-  date: string,
-  month: string,
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const until = String(formData.get('until') ?? '') || date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < date) {
-    return { error: `Choose a last day on or after ${formatDate(date)}.` };
-  }
+  const range = readRange(formData);
+  if ('error' in range) return range;
+  const { date, until } = range;
   const supabase = await createClient();
   try {
     await unmarkDeliverySkipped(supabase, customerId, date, until);
   } catch (err) {
     return { error: errorMessage(err, 'Failed to undo the day.') };
   }
-  revalidatePath(`/deliveries/${customerId}`);
-  redirect(`/deliveries/${customerId}?month=${month}&day=${date}`, RedirectType.replace);
+  showDay(customerId, date);
+}
+
+export async function setAlternateDaysAction(
+  customerId: string,
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const items = formData.getAll('item').map(String);
+  if (items.length === 0) return { error: 'Choose at least one item.' };
+  const from = String(formData.get('from') ?? '');
+  const until = String(formData.get('until') ?? '');
+  if (!isDate(from)) return { error: 'Choose the first delivery day.' };
+  if (until && (!isDate(until) || until < from)) {
+    return { error: `Choose a last day on or after ${formatDate(from)}, or leave it empty.` };
+  }
+  const supabase = await createClient();
+  try {
+    await setAlternateDays(supabase, customerId, items, from, until || undefined);
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to save the alternate days.') };
+  }
+  showDay(customerId, from);
+}
+
+export async function stopAlternateDaysAction(
+  customerId: string,
+  milkTypeId: string,
+  from: string,
+): Promise<ActionState> {
+  const supabase = await createClient();
+  try {
+    await stopAlternateDays(supabase, customerId, milkTypeId, from);
+  } catch (err) {
+    return { error: errorMessage(err, 'Failed to stop the alternate days.') };
+  }
+  showDay(customerId, from);
 }
 
 export async function resolveConflictAction(

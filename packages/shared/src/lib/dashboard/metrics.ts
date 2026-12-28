@@ -1,4 +1,4 @@
-import type { Database } from '../../types/database';
+import type { AlternateDays, Database } from '../../types/database';
 import { dayProducts } from '../products';
 
 
@@ -21,17 +21,19 @@ export type DeliveryReportRow = {
 };
 
 /**
- * One row per customer and product, left-joined with that date's deliveries, so a
+ * One row per customer and product due on `date`, left-joined with that date's deliveries, so a
  * product with no delivery row still appears.
  */
 export function mergeDeliveryReport(
-  customers: CustomerRow[],
+  customers: (CustomerRow & { alternate_days?: AlternateDays[] })[],
   deliveries: DeliveryRow[],
+  date: string,
 ): DeliveryReportRow[] {
   return customers.flatMap((customer) =>
     dayProducts(
       customer,
       deliveries.filter((d) => d.customer_id === customer.id),
+      date,
     ).map((product) => ({ customer, ...product })),
   );
 }

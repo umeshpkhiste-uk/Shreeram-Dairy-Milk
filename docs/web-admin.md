@@ -137,7 +137,15 @@ satisfies the existing `deliveries` reason-required-unless-completed check const
 schema or RPC changed. Since 2026-12-29 it also works for a customer without a worker
 (`deliveries.worker_id` is nullable), future days move along when the customer's worker changes, and
 `admin_unmark_delivery_skipped(customer_id, from, to)` undoes it by deleting the rows; phones drop
-their copies on the next sync.
+their copies on the next sync. Marking and undoing take a From and To date.
+
+**Alternate days** (owner request, 2026-12-29; `20261229130000_alternate_days.sql`): a few customers
+take an item every second day. The day card sets it per item with a first day and an optional last
+day (`admin_set_alternate_days`), and "Deliver daily again" ends it (`admin_stop_alternate_days`).
+It is kept apart in `alternate_days`; a customer without a row there is not affected. The gap is
+always one day, also across months (31 Jan, then 2 Feb). The rule is `_is_off_day` in the database
+(read by `_charges_between`) and `alternateDay` in `packages/shared`; the worker app leaves the
+item out of Today's Route on the days between. Drafts follow at once, generated bills are flagged.
 
 ## One-time product orders
 

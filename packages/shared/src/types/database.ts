@@ -19,6 +19,8 @@ export type PaymentMethod = 'cash' | 'upi' | 'bank_transfer' | 'other';
 export type ProductUnit = 'litre' | 'kg';
 /** A product besides the customer's first one — ml or grams, see milk_types.unit. */
 export type ExtraProduct = { milk_type_id: string; quantity_ml: number };
+/** An item due on `first_day` and every second day after it, until `last_day` (null: until stopped). */
+export type AlternateDays = { milk_type_id: string; first_day: string; last_day: string | null };
 export type OrderStatus = 'active' | 'cancelled';
 export type OrderPaymentStatus = 'unpaid' | 'paid';
 
@@ -476,6 +478,12 @@ export interface Database {
         Update: Record<string, never>;
         Relationships: [];
       };
+      alternate_days: {
+        Row: AlternateDays & { id: string; customer_id: string };
+        Insert: Record<string, never>; // written only by admin_set_/admin_stop_alternate_days
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       sync_failures: {
         Row: {
           event_id: string;
@@ -559,6 +567,14 @@ export interface Database {
       admin_unmark_delivery_skipped: {
         Args: { p_customer_id: string; p_from: string; p_to: string };
         Returns: number;
+      };
+      admin_set_alternate_days: {
+        Args: { p_customer_id: string; p_milk_type_ids: string[]; p_from: string; p_to?: string };
+        Returns: undefined;
+      };
+      admin_stop_alternate_days: {
+        Args: { p_customer_id: string; p_milk_type_id: string; p_from: string };
+        Returns: undefined;
       };
       delivered_products: {
         Args: { p_from: string; p_to: string; p_customer_id?: string };

@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
 
-import type { Database, DeliveryStatus, ExtraProduct, ProductUnit } from '@shreeram/shared';
+import type { AlternateDays, Database, DeliveryStatus, ExtraProduct, ProductUnit } from '@shreeram/shared';
 
 /**
  * Local IndexedDB — a cache + durable outbox, never a second source of truth
@@ -18,6 +18,8 @@ export type CachedCustomer = {
   default_daily_quantity_ml: number;
   /** Missing on rows cached before multiple products. */
   extra_products?: ExtraProduct[];
+  /** Missing on rows cached before alternate days. */
+  alternate_days?: AlternateDays[];
   route_sequence: number | null;
   preferred_delivery_window: string | null;
 };

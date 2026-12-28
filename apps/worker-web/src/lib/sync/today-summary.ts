@@ -1,10 +1,11 @@
-import { dayProducts, type DeliveryStatus, type ExtraProduct } from '@shreeram/shared';
+import { type AlternateDays, dayProducts, type DeliveryStatus, type ExtraProduct } from '@shreeram/shared';
 
 type SummaryCustomer = {
   id: string;
   milk_type_id: string;
   default_daily_quantity_ml: number;
   extra_products?: ExtraProduct[];
+  alternate_days?: AlternateDays[];
 };
 type SummaryDelivery = {
   customer_id: string;
@@ -16,6 +17,7 @@ type SummaryDelivery = {
 };
 
 export type TodayDeliverySummary = {
+  /** Customers with something to deliver today. */
   totalCustomers: number;
   delivered: number;
   partial: number;
@@ -37,24 +39,26 @@ export type TodayDeliverySummary = {
 export function summarizeTodayDeliveries(
   customers: SummaryCustomer[],
   deliveries: SummaryDelivery[],
+  today: string,
 ): TodayDeliverySummary {
   const customerIds = new Set(customers.map((c) => c.id));
   const todays = deliveries.filter((d) => customerIds.has(d.customer_id));
 
+  const productsByCustomer = customers.map((c) =>
+    dayProducts(
+      c,
+      todays.filter((d) => d.customer_id === c.id),
+      today,
+    ),
+  );
+
   const summary: TodayDeliverySummary = {
-    totalCustomers: customers.length,
+    totalCustomers: productsByCustomer.filter((products) => products.length > 0).length,
     delivered: 0,
     partial: 0,
     missed: 0,
     skipped: 0,
-    notRecorded: customers
-      .flatMap((c) =>
-        dayProducts(
-          c,
-          todays.filter((d) => d.customer_id === c.id),
-        ),
-      )
-      .filter((product) => product.delivery === null).length,
+    notRecorded: productsByCustomer.flat().filter((product) => product.delivery === null).length,
     deliveredMlByMilkType: {},
     synced: 0,
     waitingToSync: 0,

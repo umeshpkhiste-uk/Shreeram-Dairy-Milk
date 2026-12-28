@@ -109,7 +109,7 @@ function Calendar({ customerId, today }: { customerId: string; today: string }) 
   const selectedIsToday = selectedDate === today;
   const selectedEntries = selectedDate ? (entries.get(selectedDate) ?? []) : [];
   const selectedProducts = selectedIsToday
-    ? dayProducts(customer, selectedEntries)
+    ? dayProducts(customer, selectedEntries, today)
     : // A past day shows what was recorded: the products may have changed since.
       selectedEntries.map((delivery) => ({
         milkTypeId: delivery.milk_type_id,
@@ -215,7 +215,7 @@ function Calendar({ customerId, today }: { customerId: string; today: string }) 
             <span className="font-medium">
               {formatDateWithWeekday(selectedDate)}
             </span>
-            {selectedProducts.length === 0 ? <Badge label="No record" /> : null}
+            {selectedProducts.length === 0 ? <Badge label={selectedIsToday ? 'No delivery today' : 'No record'} /> : null}
           </div>
           {selectedProducts.map(({ milkTypeId, quantity, delivery }) => (
             <div key={milkTypeId}>
@@ -241,7 +241,7 @@ function Calendar({ customerId, today }: { customerId: string; today: string }) 
               ) : null}
             </div>
           ))}
-          {selectedIsToday ? (
+          {selectedIsToday && selectedProducts.length > 0 ? (
             selectedProducts.every((p) => p.delivery?.status === 'completed') ? (
               <p className="text-sm text-text-secondary">
                 Delivery already confirmed for today — this can no longer be changed here.

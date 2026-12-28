@@ -53,7 +53,7 @@ function delivery(overrides: Partial<DeliveryRow> = {}): DeliveryRow {
 
 describe('mergeDeliveryReport', () => {
   it('includes a customer with no delivery row', () => {
-    const rows = mergeDeliveryReport([customer({ id: 'c1' })], []);
+    const rows = mergeDeliveryReport([customer({ id: 'c1' })], [], '2026-01-15');
     expect(rows).toHaveLength(1);
     expect(rows[0].delivery).toBeNull();
   });
@@ -62,6 +62,7 @@ describe('mergeDeliveryReport', () => {
     const rows = mergeDeliveryReport(
       [customer({ id: 'c1' })],
       [delivery({ customer_id: 'c1', status: 'partial' })],
+      '2026-01-15',
     );
     expect(rows[0].delivery?.status).toBe('partial');
   });

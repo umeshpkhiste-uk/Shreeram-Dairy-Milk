@@ -18,6 +18,7 @@ jest.mock('@/lib/api/deliveries', () => ({
 }));
 jest.mock('@/lib/api/customers', () => ({
   listCustomersForWorker: jest.fn(),
+  listAlternateDays: jest.fn().mockResolvedValue([]),
   applyDueProductChanges: jest.fn(),
 }));
 jest.mock('@/lib/api/milk-types', () => ({ listActiveMilkTypes: jest.fn().mockResolvedValue([]) }));

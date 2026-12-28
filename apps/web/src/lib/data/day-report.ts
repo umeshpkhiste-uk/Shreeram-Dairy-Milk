@@ -8,7 +8,13 @@ import {
 } from '@shreeram/shared';
 
 import { listCustomers } from './customers';
-import { listDeliveredProducts, listDeliveriesForDate, type DeliveredProduct, type DeliveryRow } from './deliveries';
+import {
+  listAlternateDays,
+  listDeliveredProducts,
+  listDeliveriesForDate,
+  type DeliveredProduct,
+  type DeliveryRow,
+} from './deliveries';
 import type { MilkTypeRow } from './milk-types';
 import type { SupabaseServerClient } from './types';
 
@@ -30,10 +36,11 @@ export type DayReportRow = {
 
 /** Every product due on `date`: delivered unless recorded otherwise, or planned when the day has not counted yet. */
 export async function listDayReport(supabase: SupabaseServerClient, date: string): Promise<DayReportRow[]> {
-  const [customers, deliveries, delivered] = await Promise.all([
+  const [customers, deliveries, delivered, alternateDays] = await Promise.all([
     listCustomers(supabase),
     listDeliveriesForDate(supabase, date),
     listDeliveredProducts(supabase, date, date),
+    listAlternateDays(supabase),
   ]);
   const customerById = new Map(customers.map((c) => [c.id, c]));
   const chargeByDelivery = new Map(delivered.map((d) => [d.delivery_id, d]));
@@ -41,8 +48,11 @@ export async function listDayReport(supabase: SupabaseServerClient, date: string
   const due =
     date > deliveredThrough()
       ? mergeDeliveryReport(
-          customers.filter((c) => c.status === 'active' && c.delivery_start_date <= date),
+          customers
+            .filter((c) => c.status === 'active' && c.delivery_start_date <= date)
+            .map((c) => ({ ...c, alternate_days: alternateDays.filter((a) => a.customer_id === c.id) })),
           deliveries,
+          date,
         ).map((row) => ({ ...row, amountPaise: 0 }))
       : [
           ...deliveries.map((d) => ({

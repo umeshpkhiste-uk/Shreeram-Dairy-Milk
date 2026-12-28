@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import {
+  alternateDay,
   BILL_STATUS_LABEL,
   BILL_STATUS_TONE,
   customerProducts,
@@ -30,7 +31,7 @@ import {
   listCustomerProductsHistory,
 } from '@/lib/data/customers';
 import { statusesByDay } from '@/lib/data/day-report';
-import { listDeliveredProducts, listDeliveriesForCustomerInRange } from '@/lib/data/deliveries';
+import { listAlternateDays, listDeliveredProducts, listDeliveriesForCustomerInRange } from '@/lib/data/deliveries';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listOrdersForCustomer } from '@/lib/data/orders';
 import { getLastPayment } from '@/lib/data/payments';
@@ -54,7 +55,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
   const today = todayInBusinessTimezone();
   const month = firstOfMonth(today);
 
-  const [customer, milkTypes, workers, areas, bills, rates, orders, productChanges, duePaise, lastPayment, deliveries, delivered] =
+  const [customer, milkTypes, workers, areas, bills, rates, orders, productChanges, duePaise, lastPayment, deliveries, delivered, alternateDays] =
     await Promise.all([
       getCustomer(supabase, id),
       listAllMilkTypes(supabase),
@@ -68,6 +69,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
       getLastPayment(supabase, id),
       listDeliveriesForCustomerInRange(supabase, id, month, today),
       listDeliveredProducts(supabase, month, today, id),
+      listAlternateDays(supabase, id),
     ]);
   if (!customer) notFound();
 
@@ -102,6 +104,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
       quantity,
       pricePaise,
       ownRate: !!ownRate,
+      alternate: alternateDay(alternateDays, milkTypeId, today) !== null,
       amountPaise: Math.round((pricePaise * quantity) / 1000),
     };
   });
@@ -170,6 +173,12 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
             {label}
           </Link>
         ))}
+        <Link
+          href={`/deliveries/${id}`}
+          className="shrink-0 border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-text-secondary transition hover:text-text"
+        >
+          Open Calendar
+        </Link>
       </nav>
 
       {tab === 'overview' ? (
@@ -225,7 +234,10 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
               {dailyProducts.map((p) => (
                 <li key={p.milkTypeId} className="flex items-center justify-between gap-4 py-2.5">
                   <div>
-                    <p className="font-medium text-text">{p.name}</p>
+                    <p className="flex flex-wrap items-center gap-2 font-medium text-text">
+                      {p.name}
+                      {p.alternate ? <Badge label="Alternate days" tone="info" /> : null}
+                    </p>
                     <p className="text-text-secondary tabular-nums">
                       {formatQuantity(p.quantity, p.unit)} × {formatPaiseAsRupees(p.pricePaise)}/
                       {unitLabel(p.unit)}

@@ -3,7 +3,7 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 
-import { applyDueProductChanges, listCustomersForWorker } from '@/lib/api/customers';
+import { applyDueProductChanges, listAlternateDays, listCustomersForWorker } from '@/lib/api/customers';
 import {
   listDeliveriesForWorkerSince,
   reportSyncFailure,
@@ -208,9 +208,10 @@ async function pullLatestData(workerId: string): Promise<void> {
   await setProfile(await getOwnProfile(workerId));
 
   await applyDueProductChanges();
-  const [customers, milkTypes] = await Promise.all([
+  const [customers, milkTypes, alternateDays] = await Promise.all([
     listCustomersForWorker(workerId),
     listActiveMilkTypes(),
+    listAlternateDays(),
   ]);
 
   await replaceCachedCustomers(
@@ -223,6 +224,7 @@ async function pullLatestData(workerId: string): Promise<void> {
       milk_type_id: c.milk_type_id,
       default_daily_quantity_ml: c.default_daily_quantity_ml,
       extra_products: c.extra_products,
+      alternate_days: alternateDays.filter((a) => a.customer_id === c.id),
       route_sequence: c.route_sequence,
       preferred_delivery_window: c.preferred_delivery_window,
     })),

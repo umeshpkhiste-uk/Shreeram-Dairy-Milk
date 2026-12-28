@@ -33,7 +33,7 @@ describe('summarizeTodayDeliveries', () => {
         status: 'missed',
         sync_status: 'failed',
       },
-    ]);
+    ], '2027-01-02');
     expect(s).toMatchObject({
       totalCustomers: 4,
       delivered: 1,
@@ -60,6 +60,7 @@ describe('summarizeTodayDeliveries', () => {
           sync_status: 'synced',
         },
       ],
+      '2027-01-02',
     );
     expect(s).toMatchObject({ totalCustomers: 1, delivered: 1, notRecorded: 1 });
   });
@@ -74,14 +75,21 @@ describe('summarizeTodayDeliveries', () => {
         status: 'completed',
         sync_status: 'synced',
       },
-    ]);
+    ], '2027-01-02');
     expect(s.delivered).toBe(0);
     expect(s.deliveredMlByMilkType).toEqual({});
     expect(s.notRecorded).toBe(1);
   });
 
+  it('leaves out a customer on alternate days on the day between', () => {
+    const alternate = [{ milk_type_id: 'cow', first_day: '2027-01-01', last_day: null }];
+    const route = [{ ...customers[0], alternate_days: alternate }, customers[2]];
+    expect(summarizeTodayDeliveries(route, [], '2027-01-02')).toMatchObject({ totalCustomers: 1, notRecorded: 1 });
+    expect(summarizeTodayDeliveries(route, [], '2027-01-03')).toMatchObject({ totalCustomers: 2, notRecorded: 2 });
+  });
+
   it('handles an empty route', () => {
-    const s = summarizeTodayDeliveries([], []);
+    const s = summarizeTodayDeliveries([], [], '2027-01-02');
     expect(s.totalCustomers).toBe(0);
     expect(s.notRecorded).toBe(0);
   });

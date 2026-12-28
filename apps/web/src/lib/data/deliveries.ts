@@ -73,6 +73,52 @@ export async function unmarkDeliverySkipped(
   return data;
 }
 
+export type AlternateDaysRow = Database['public']['Tables']['alternate_days']['Row'];
+
+/** The items customers take every second day; empty for everyone delivered daily. */
+export async function listAlternateDays(
+  supabase: SupabaseServerClient,
+  customerId?: string,
+): Promise<AlternateDaysRow[]> {
+  let query = supabase.from('alternate_days').select('*').order('first_day');
+  if (customerId) query = query.eq('customer_id', customerId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Admin-only: the items are delivered on `from` and every second day after it, until `to` or until stopped. */
+export async function setAlternateDays(
+  supabase: SupabaseServerClient,
+  customerId: string,
+  milkTypeIds: string[],
+  from: string,
+  to?: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_alternate_days', {
+    p_customer_id: customerId,
+    p_milk_type_ids: milkTypeIds,
+    p_from: from,
+    p_to: to,
+  });
+  if (error) throw error;
+}
+
+/** Admin-only: the item is delivered daily again from `from`. */
+export async function stopAlternateDays(
+  supabase: SupabaseServerClient,
+  customerId: string,
+  milkTypeId: string,
+  from: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('admin_stop_alternate_days', {
+    p_customer_id: customerId,
+    p_milk_type_id: milkTypeId,
+    p_from: from,
+  });
+  if (error) throw error;
+}
+
 export type DeliveredProduct = Database['public']['Functions']['delivered_products']['Returns'][number];
 
 /**
