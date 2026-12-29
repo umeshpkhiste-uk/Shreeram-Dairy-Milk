@@ -587,6 +587,10 @@ export interface Database {
           delivery_id: string | null;
         }[];
       };
+      worker_counted_days: {
+        Args: { p_from: string; p_to: string; p_customer_id?: string };
+        Returns: { customer_id: string; milk_type_id: string; quantity_ml: number; days: string[] }[];
+      };
       admin_resolve_delivery_conflict: {
         Args: { p_delivery_id: string; p_event_id: string | null };
         Returns: Database['public']['Tables']['deliveries']['Row'];

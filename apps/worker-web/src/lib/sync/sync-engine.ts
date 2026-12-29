@@ -1,20 +1,27 @@
 'use client';
 
+import { shiftDate, todayInBusinessTimezone } from '@shreeram/shared';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 
 import { applyDueProductChanges, listAlternateDays, listCustomersForWorker } from '@/lib/api/customers';
 import {
+  listCountedDays,
   listDeliveriesForWorkerSince,
   reportSyncFailure,
   submitDeliveryEvent,
   type DeliveryRow,
 } from '@/lib/api/deliveries';
-import { listActiveMilkTypes } from '@/lib/api/milk-types';
+import { listMilkTypes } from '@/lib/api/milk-types';
 import { getOwnProfile } from '@/lib/api/profile';
-import { replaceCachedCustomers, replaceCachedMilkTypes } from '@/lib/db/cache-repo';
+import { replaceCachedCustomers, replaceCachedMilkTypes, replaceCountedDays } from '@/lib/db/cache-repo';
 import { getLastSyncedAt, getProfile, setLastSyncedAt, setProfile } from '@/lib/db/db';
-import { applyServerDelivery, removeUndoneSkips, updateLocalDeliverySyncStatus } from '@/lib/db/deliveries-repo';
+import {
+  applyServerDeliveries,
+  listLocalDeliveriesSince,
+  removeUndoneSkips,
+  updateLocalDeliverySyncStatus,
+} from '@/lib/db/deliveries-repo';
 import {
   countFailedOutboxItems,
   countPendingOutboxItems,
@@ -26,6 +33,7 @@ import {
   rescheduleOutboxItem,
 } from '@/lib/db/outbox-repo';
 import { useLive } from '@/lib/db/use-live';
+import { HISTORY_DAYS } from '@/lib/history-summary';
 import { supabase } from '@/lib/supabase/client';
 
 import { nextAttemptAt } from './backoff';
@@ -185,8 +193,8 @@ async function drainOutbox(): Promise<void> {
 }
 
 export async function applyServerRows(rows: DeliveryRow[]): Promise<void> {
-  for (const d of rows) {
-    await applyServerDelivery({
+  await applyServerDeliveries(
+    rows.map((d) => ({
       delivery_id: d.id,
       customer_id: d.customer_id,
       delivery_date: d.delivery_date,
@@ -198,8 +206,8 @@ export async function applyServerRows(rows: DeliveryRow[]): Promise<void> {
       device_recorded_at: d.device_recorded_at,
       version: d.version,
       has_conflict: d.has_conflict,
-    });
-  }
+    })),
+  );
 }
 
 /** Refreshes the profile and cached customer/milk-type lists, and reconciles recent deliveries from the server. */
@@ -210,7 +218,7 @@ async function pullLatestData(workerId: string): Promise<void> {
   await applyDueProductChanges();
   const [customers, milkTypes, alternateDays] = await Promise.all([
     listCustomersForWorker(workerId),
-    listActiveMilkTypes(),
+    listMilkTypes(),
     listAlternateDays(),
   ]);
 
@@ -224,6 +232,7 @@ async function pullLatestData(workerId: string): Promise<void> {
       milk_type_id: c.milk_type_id,
       default_daily_quantity_ml: c.default_daily_quantity_ml,
       extra_products: c.extra_products,
+      delivery_start_date: c.delivery_start_date,
       alternate_days: alternateDays.filter((a) => a.customer_id === c.id),
       route_sequence: c.route_sequence,
       preferred_delivery_window: c.preferred_delivery_window,
@@ -231,24 +240,29 @@ async function pullLatestData(workerId: string): Promise<void> {
   );
   await replaceCachedMilkTypes(milkTypes.map((m) => ({ id: m.id, name: m.name, unit: m.unit })));
 
-  const sinceDate = new Date();
-  sinceDate.setDate(sinceDate.getDate() - 14);
-  const since = sinceDate.toISOString().slice(0, 10);
-  const rows = await listDeliveriesForWorkerSince(workerId, since);
+  const today = todayInBusinessTimezone();
+  const since = shiftDate(today, -HISTORY_DAYS);
+  const [rows, countedDays] = await Promise.all([
+    listDeliveriesForWorkerSince(workerId, since),
+    listCountedDays(since, shiftDate(today, -1)),
+  ]);
   await applyServerRows(rows);
-  await removeUndoneSkips(since, rows.map((d) => d.id));
+  await removeUndoneSkips(await listLocalDeliveriesSince(since), rows.map((d) => d.id));
+  await replaceCountedDays(countedDays);
 }
 
 const FRESH_MS = 60_000;
+/** While the app stays open: how often it looks for the admin's changes. */
+const REFRESH_MS = 5 * 60_000;
 
 /**
  * Startup sync. Every screen is its own document load, so skip it when the
  * last sync is under a minute old and nothing is waiting — otherwise each tab
  * tap would re-pull the whole route over mobile data.
  */
-async function syncIfStale(): Promise<void> {
+export async function syncIfStale(freshMs = FRESH_MS): Promise<void> {
   const lastSyncedAt = await getLastSyncedAt();
-  const fresh = lastSyncedAt && Date.now() - Date.parse(lastSyncedAt) < FRESH_MS;
+  const fresh = lastSyncedAt && Date.now() - Date.parse(lastSyncedAt) < freshMs;
   if (fresh && (await countPendingOutboxItems()) === 0) return;
   await runSync();
 }
@@ -265,6 +279,10 @@ export function initSyncEngine() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') runSync();
   });
+  // Sends what is still waiting, and picks up the admin's changes, without a tap.
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && navigator.onLine) syncIfStale(REFRESH_MS);
+  }, 60_000);
   window.addEventListener('online', () => runSync());
   window.addEventListener('offline', () => setState({ phase: 'offline' }));
 

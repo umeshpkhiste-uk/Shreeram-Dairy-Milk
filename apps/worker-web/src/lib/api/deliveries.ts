@@ -1,5 +1,6 @@
 import type { Database, DeliveryStatus } from '@shreeram/shared';
 
+import type { CountedDays } from '@/lib/db/db';
 import { supabase } from '@/lib/supabase/client';
 
 export type DeliveryRow = Database['public']['Tables']['deliveries']['Row'];
@@ -66,19 +67,38 @@ export async function reportSyncFailure(
   if (error) throw error;
 }
 
-/** Pulls the worker's own deliveries since a given date, for local reconciliation. */
+/** The API returns at most this many rows for one request (supabase/config.toml, max_rows). */
+const PAGE = 1000;
+
+/** Pulls all of the worker's own deliveries since a given date, for local reconciliation. */
 export async function listDeliveriesForWorkerSince(
   workerId: string,
   sinceDate: string,
 ): Promise<DeliveryRow[]> {
-  const { data, error } = await supabase
-    .from('deliveries')
-    .select('*')
-    .eq('worker_id', workerId)
-    .gte('delivery_date', sinceDate)
-    .order('delivery_date', { ascending: false });
+  const rows: DeliveryRow[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from('deliveries')
+      .select('*')
+      .eq('worker_id', workerId)
+      .gte('delivery_date', sinceDate)
+      .order('id')
+      .range(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
+}
+
+/** Days that count as delivered without a record, for one customer or the whole route. */
+export async function listCountedDays(from: string, to: string, customerId?: string): Promise<CountedDays[]> {
+  const { data, error } = await supabase.rpc('worker_counted_days', {
+    p_from: from,
+    p_to: to,
+    p_customer_id: customerId,
+  });
   if (error) throw error;
-  return data ?? [];
+  return data;
 }
 
 /**

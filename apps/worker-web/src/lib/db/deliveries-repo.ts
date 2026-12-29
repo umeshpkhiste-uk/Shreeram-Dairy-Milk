@@ -124,36 +124,57 @@ export type ServerDelivery = {
 };
 
 /**
- * Applies a delivery as the server currently has it — used to reconcile
+ * Applies deliveries as the server currently has them — used to reconcile
  * after a pull. Never overwrites a local row with events still in the
  * outbox: the worker's unsynced edit always wins until it's uploaded.
+ * Rows the phone already has are not written again: a long route has thousands.
  */
-export async function applyServerDelivery({ has_conflict, ...d }: ServerDelivery) {
+export async function applyServerDeliveries(rows: ServerDelivery[]) {
+  const locals = await db.local_deliveries.bulkGet(rows.map((d) => d.delivery_id));
+  const changed = rows.filter((d, i) => {
+    const local = locals[i];
+    return (
+      !local ||
+      local.sync_status !== (d.has_conflict ? 'conflict' : 'synced') ||
+      local.version !== d.version ||
+      local.status !== d.status ||
+      local.delivered_quantity_ml !== d.delivered_quantity_ml ||
+      local.reason !== d.reason
+    );
+  });
+  if (changed.length === 0) return;
+
   await db.transaction('rw', db.local_deliveries, db.sync_outbox, async () => {
-    const local = await db.local_deliveries.get({
-      customer_id: d.customer_id,
-      delivery_date: d.delivery_date,
-      milk_type_id: d.milk_type_id,
-    });
-    if (local && (await hasUnsentEvents(local.delivery_id))) return;
-    // A different server id already owns this customer+date+product (unique index).
-    if (local && local.delivery_id !== d.delivery_id) {
-      await db.local_deliveries.delete(local.delivery_id);
+    for (const { has_conflict, ...d } of changed) {
+      const local = await db.local_deliveries.get({
+        customer_id: d.customer_id,
+        delivery_date: d.delivery_date,
+        milk_type_id: d.milk_type_id,
+      });
+      if (local && (await hasUnsentEvents(local.delivery_id))) continue;
+      // A different server id already owns this customer+date+product (unique index).
+      if (local && local.delivery_id !== d.delivery_id) {
+        await db.local_deliveries.delete(local.delivery_id);
+      }
+      await db.local_deliveries.put({
+        ...d,
+        sync_status: has_conflict ? 'conflict' : 'synced',
+        last_sync_error: null,
+        updated_at: new Date().toISOString(),
+      });
     }
-    await db.local_deliveries.put({
-      ...d,
-      sync_status: has_conflict ? 'conflict' : 'synced',
-      last_sync_error: null,
-      updated_at: new Date().toISOString(),
-    });
   });
 }
 
-/** Removes days the admin no longer marks as not to deliver: the server deleted their rows. */
-export async function removeUndoneSkips(sinceDate: string, serverIds: string[]) {
+/**
+ * Of the phone's records the server was asked about, removes the days the admin
+ * no longer marks as not to deliver: the server deleted their rows.
+ */
+export async function removeUndoneSkips(locals: LocalDelivery[], serverIds: string[]) {
+  const onServer = new Set(serverIds);
   await db.transaction('rw', db.local_deliveries, db.sync_outbox, async () => {
-    for (const local of await listLocalDeliveriesSince(sinceDate)) {
-      if (local.status !== 'skipped' || serverIds.includes(local.delivery_id)) continue;
+    for (const local of locals) {
+      if (local.status !== 'skipped' || onServer.has(local.delivery_id)) continue;
       if (!(await hasUnsentEvents(local.delivery_id))) await db.local_deliveries.delete(local.delivery_id);
     }
   });

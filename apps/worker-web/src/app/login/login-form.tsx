@@ -4,16 +4,13 @@ import { useSearchParams } from 'next/navigation';
 import { useActionState } from 'react';
 
 import { PasswordField } from '@/components/password-field';
-import { Button, ErrorText } from '@/components/ui';
+import { Button, ErrorText, FIELD_CLASS } from '@/components/ui';
 import { clearAllLocalData } from '@/lib/db/clear-local-data';
 import { getProfile, setProfile } from '@/lib/db/db';
 import { countFailedOutboxItems, countPendingOutboxItems } from '@/lib/db/outbox-repo';
 import { supabase } from '@/lib/supabase/client';
 
 import { signIn } from './actions';
-
-const INPUT_CLASSES =
-  'min-h-12 rounded-md border border-border bg-surface px-3 text-base text-text outline-none focus:border-primary';
 
 /**
  * A session can end without a sign-out (expired, revoked), leaving the last
@@ -63,14 +60,14 @@ export function LoginForm() {
     <form action={formAction} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1 text-sm font-medium text-text">
         Email
-        <input type="email" name="email" required autoComplete="email" className={INPUT_CLASSES} />
+        <input type="email" name="email" required autoComplete="email" className={FIELD_CLASS} />
       </label>
       <PasswordField
         label="Password"
         name="password"
         required
         autoComplete="current-password"
-        className={INPUT_CLASSES}
+        className={FIELD_CLASS}
       />
       {error ? <ErrorText message={error} /> : null}
       <Button type="submit" disabled={pending}>

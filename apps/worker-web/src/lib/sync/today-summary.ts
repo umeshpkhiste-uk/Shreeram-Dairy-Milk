@@ -1,83 +1,79 @@
-import { type AlternateDays, dayProducts, type DeliveryStatus, type ExtraProduct } from '@shreeram/shared';
+import type { DeliveryStatus } from '@shreeram/shared';
 
-type SummaryCustomer = {
-  id: string;
-  milk_type_id: string;
-  default_daily_quantity_ml: number;
-  extra_products?: ExtraProduct[];
-  alternate_days?: AlternateDays[];
-};
-type SummaryDelivery = {
-  customer_id: string;
-  milk_type_id: string;
-  scheduled_quantity_ml: number;
-  delivered_quantity_ml: number;
-  status: DeliveryStatus;
-  sync_status: string;
-};
+import { dueProducts } from '@/lib/customer-days';
+import type { CachedCustomer, LocalDelivery } from '@/lib/db/db';
 
-export type TodayDeliverySummary = {
-  /** Customers with something to deliver today. */
-  totalCustomers: number;
-  delivered: number;
-  partial: number;
-  missed: number;
-  skipped: number;
-  /** Products, not customers, like the counts above. */
+type SummaryCustomer = Pick<
+  CachedCustomer,
+  | 'id'
+  | 'milk_type_id'
+  | 'default_daily_quantity_ml'
+  | 'extra_products'
+  | 'alternate_days'
+  | 'delivery_start_date'
+>;
+type SummaryDelivery = Pick<
+  LocalDelivery,
+  | 'customer_id'
+  | 'delivery_date'
+  | 'milk_type_id'
+  | 'scheduled_quantity_ml'
+  | 'delivered_quantity_ml'
+  | 'status'
+  | 'sync_status'
+>;
+
+/** The day's route: each customer with something due or recorded, in route order. */
+export function todayRoute<C extends SummaryCustomer, D extends SummaryDelivery>(
+  customers: C[],
+  deliveries: D[],
+  today: string,
+  counts: boolean,
+) {
+  const byCustomer = Map.groupBy(deliveries, (d) => d.customer_id);
+  return customers
+    .map((customer) => ({
+      customer,
+      products: dueProducts(customer, byCustomer.get(customer.id) ?? [], today, counts),
+    }))
+    .filter(({ products }) => products.length > 0);
+}
+
+export type TodayDeliverySummary = Record<DeliveryStatus, number> & {
+  /** Products, not customers, like the counts by status. */
   notRecorded: number;
-  /** Delivered ml (or grams) per product type id, only types with deliveries today. */
-  deliveredMlByMilkType: Record<string, number>;
+  /** ml (or grams) per product type id: what to carry, without days not to deliver. */
+  toCarry: Record<string, number>;
+  delivered: Record<string, number>;
   synced: number;
   waitingToSync: number;
 };
 
 /**
- * Pure tally of the worker's day for the Sync Status screen, so they can
- * check the numbers before syncing. Only deliveries for customers on the
- * worker's current route count toward the route totals.
+ * Pure tally of the worker's day, so they can check the numbers before syncing.
+ * From 9 AM a product nobody marked counts as delivered, as it does for the admin.
  */
-export function summarizeTodayDeliveries(
-  customers: SummaryCustomer[],
-  deliveries: SummaryDelivery[],
-  today: string,
-): TodayDeliverySummary {
-  const customerIds = new Set(customers.map((c) => c.id));
-  const todays = deliveries.filter((d) => customerIds.has(d.customer_id));
-
-  const productsByCustomer = customers.map((c) =>
-    dayProducts(
-      c,
-      todays.filter((d) => d.customer_id === c.id),
-      today,
-    ),
-  );
-
+export function summarizeRoute(route: ReturnType<typeof todayRoute>): TodayDeliverySummary {
   const summary: TodayDeliverySummary = {
-    totalCustomers: productsByCustomer.filter((products) => products.length > 0).length,
-    delivered: 0,
+    completed: 0,
     partial: 0,
     missed: 0,
     skipped: 0,
-    notRecorded: productsByCustomer.flat().filter((product) => product.delivery === null).length,
-    deliveredMlByMilkType: {},
+    notRecorded: 0,
+    toCarry: {},
+    delivered: {},
     synced: 0,
     waitingToSync: 0,
   };
-
-  for (const d of todays) {
-    if (d.status === 'completed') summary.delivered += 1;
-    else if (d.status === 'partial') summary.partial += 1;
-    else if (d.status === 'missed') summary.missed += 1;
-    else if (d.status === 'skipped') summary.skipped += 1;
-
-    if (d.delivered_quantity_ml > 0) {
-      summary.deliveredMlByMilkType[d.milk_type_id] =
-        (summary.deliveredMlByMilkType[d.milk_type_id] ?? 0) + d.delivered_quantity_ml;
-    }
-
-    if (d.sync_status === 'synced') summary.synced += 1;
+  for (const { milkTypeId, quantity, delivery, status } of route.flatMap((r) => r.products)) {
+    if (status) summary[status] += 1;
+    if (!delivery) summary.notRecorded += 1;
+    else if (delivery.sync_status === 'synced') summary.synced += 1;
     else summary.waitingToSync += 1;
-  }
 
+    if (status !== 'skipped') summary.toCarry[milkTypeId] = (summary.toCarry[milkTypeId] ?? 0) + quantity;
+    const delivered = delivery ? delivery.delivered_quantity_ml : status === 'completed' ? quantity : 0;
+    if (delivered > 0) summary.delivered[milkTypeId] = (summary.delivered[milkTypeId] ?? 0) + delivered;
+  }
   return summary;
 }

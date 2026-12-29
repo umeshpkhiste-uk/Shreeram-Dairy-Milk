@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate } from '@shreeram/shared';
+import { formatDate, formatQuantityTotal } from '@shreeram/shared';
 import { useEffect, useState } from 'react';
 
 import { Button, Card, EmptyState, ErrorText, LoadingState, Title } from '@/components/ui';
@@ -8,6 +8,7 @@ import { listOrdersForWorker, type WorkerOrder } from '@/lib/api/orders';
 import { listCachedCustomers } from '@/lib/db/cache-repo';
 import { useLive } from '@/lib/db/use-live';
 import { useIsOnline } from '@/lib/sync/connectivity';
+import { useSyncStatus } from '@/lib/sync/sync-engine';
 
 /**
  * Read-only — one-time orders (paneer, ghee, etc.) an admin assigned to this
@@ -16,6 +17,8 @@ import { useIsOnline } from '@/lib/sync/connectivity';
  */
 export default function OrdersPage() {
   const isOnline = useIsOnline();
+  // Every sync also reads the orders again, so a new one shows without a tap.
+  const { lastSyncedAt } = useSyncStatus();
   const customers = useLive(listCachedCustomers, []);
   const [orders, setOrders] = useState<WorkerOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +40,7 @@ export default function OrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, [isOnline, attempt]);
+  }, [isOnline, attempt, lastSyncedAt]);
 
   const customerNames = new Map(customers?.map((c) => [c.id, c.full_name]));
 
@@ -74,8 +77,7 @@ export default function OrdersPage() {
             </span>
             {items.map((item, index) => (
               <span key={index}>
-                {item.productName} · {(item.quantity / 1000).toFixed(2)}{' '}
-                {item.unit === 'litre' ? 'L' : 'Kg'}
+                {item.productName} · {formatQuantityTotal([item])}
               </span>
             ))}
             {order.notes ? (

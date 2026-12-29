@@ -12,7 +12,7 @@ export const DELIVERY_STATUS_LABEL: Record<DeliveryStatus, string> = {
   completed: 'Delivered',
   partial: 'Partial',
   missed: 'Missed',
-  skipped: 'No delivery — customer informed',
+  skipped: 'Not to deliver',
 };
 
 export const DELIVERY_STATUS_TONE: Record<DeliveryStatus, StatusTone> = {
@@ -34,8 +34,14 @@ const BUTTON_CLASSES = {
   primary: 'bg-primary text-text-on-primary hover:bg-primary-hover',
   info: 'bg-info text-text-on-primary hover:opacity-90',
   danger: 'bg-danger text-text-on-primary hover:opacity-90',
-  secondary: 'border border-border text-text hover:bg-surface-muted',
+  secondary: 'border border-border bg-surface text-text hover:bg-surface-muted',
 };
+
+export const FIELD_CLASS =
+  'min-h-12 w-full rounded-md border border-border bg-surface px-3 text-base text-text outline-none placeholder:text-text-secondary focus:border-primary';
+
+export const DIALOG_CLASS =
+  'm-auto w-[calc(100%-2rem)] max-w-sm rounded-lg border border-border bg-surface p-5 text-text shadow-lg backdrop:bg-black/40';
 
 export function Button({
   variant = 'primary',
@@ -49,14 +55,34 @@ export function Button({
       type="button"
       {...props}
       onClick={guardedOnClick}
-      className={`min-h-12 min-w-12 rounded-md px-4 text-base font-semibold disabled:opacity-60 ${BUTTON_CLASSES[variant]} ${className}`}
+      className={`min-h-12 min-w-12 rounded-md px-4 text-base font-semibold transition disabled:opacity-60 ${BUTTON_CLASSES[variant]} ${className}`}
     />
   );
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-lg border border-border bg-surface p-4 ${className}`}>{children}</div>
+    <div className={`rounded-lg border border-border bg-surface p-4 shadow-sm ${className}`}>{children}</div>
+  );
+}
+
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      className="flex min-h-12 w-fit items-center rounded-md border border-border bg-surface px-4 text-base font-semibold text-text hover:bg-surface-muted"
+    >
+      ‹ {children}
+    </a>
+  );
+}
+
+export function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex flex-col-reverse justify-end rounded-md bg-surface-muted px-3 py-2">
+      <dt className="text-xs text-text-secondary">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums text-text">{value}</dd>
+    </div>
   );
 }
 
@@ -85,7 +111,7 @@ export function Row({ label, value }: { label: string; value: ReactNode }) {
 
 export function EmptyState({ title, description }: { title: string; description?: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center">
+    <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center">
       <p className="font-medium text-text">{title}</p>
       {description ? <p className="mt-1 text-sm text-text-secondary">{description}</p> : null}
     </div>

@@ -1,18 +1,19 @@
 import 'fake-indexeddb/auto';
 
 import { listCustomersForWorker } from '@/lib/api/customers';
-import { listDeliveriesForWorkerSince, reportSyncFailure, submitDeliveryEvent } from '@/lib/api/deliveries';
+import { listCountedDays, listDeliveriesForWorkerSince, reportSyncFailure, submitDeliveryEvent } from '@/lib/api/deliveries';
 import { getOwnProfile } from '@/lib/api/profile';
 import { clearAllLocalData } from '@/lib/db/clear-local-data';
 import { db, setProfile, type Profile } from '@/lib/db/db';
 import { recordDelivery } from '@/lib/db/deliveries-repo';
 import { supabase } from '@/lib/supabase/client';
 
-import { getEngineState, runSync } from './sync-engine';
+import { getEngineState, runSync, syncIfStale } from './sync-engine';
 
 jest.mock('@/lib/supabase/client', () => ({ supabase: { auth: { getSession: jest.fn() } } }));
 jest.mock('@/lib/api/deliveries', () => ({
   submitDeliveryEvent: jest.fn(),
+  listCountedDays: jest.fn(),
   listDeliveriesForWorkerSince: jest.fn(),
   reportSyncFailure: jest.fn(),
 }));
@@ -21,7 +22,7 @@ jest.mock('@/lib/api/customers', () => ({
   listAlternateDays: jest.fn().mockResolvedValue([]),
   applyDueProductChanges: jest.fn(),
 }));
-jest.mock('@/lib/api/milk-types', () => ({ listActiveMilkTypes: jest.fn().mockResolvedValue([]) }));
+jest.mock('@/lib/api/milk-types', () => ({ listMilkTypes: jest.fn().mockResolvedValue([]) }));
 jest.mock('@/lib/api/profile', () => ({ getOwnProfile: jest.fn() }));
 
 const submit = submitDeliveryEvent as jest.Mock;
@@ -71,7 +72,8 @@ beforeEach(async () => {
   (getOwnProfile as jest.Mock).mockResolvedValue(WORKER);
   (listCustomersForWorker as jest.Mock).mockResolvedValue([]);
   (listDeliveriesForWorkerSince as jest.Mock).mockResolvedValue([]);
-  jest.requireMock('@/lib/api/milk-types').listActiveMilkTypes.mockResolvedValue([]);
+  jest.requireMock('@/lib/api/milk-types').listMilkTypes.mockResolvedValue([]);
+  (listCountedDays as jest.Mock).mockResolvedValue([]);
   submit.mockResolvedValue(APPLIED);
   (reportSyncFailure as jest.Mock).mockResolvedValue(undefined);
 });
@@ -325,6 +327,28 @@ describe('runSync', () => {
     (listDeliveriesForWorkerSince as jest.Mock).mockResolvedValue([]);
     await runSync();
     expect(await db.local_deliveries.count()).toBe(0);
+  });
+
+  it('keeps the days that count as delivered, replacing them on every sync', async () => {
+    const row = { customer_id: 'c1', milk_type_id: 'milk', quantity_ml: 100, days: ['2026-12-20'] };
+    (listCountedDays as jest.Mock).mockResolvedValue([row, { ...row, quantity_ml: 1000, days: ['2026-12-22'] }]);
+    await runSync();
+    expect(await db.counted_days.count()).toBe(2);
+    (listCountedDays as jest.Mock).mockResolvedValue([row]);
+    await runSync();
+    expect(await db.counted_days.toArray()).toEqual([row]);
+  });
+
+  it('while open, syncs again only when old or when a record is waiting', async () => {
+    await runSync();
+    await syncIfStale(60_000);
+    expect(listCustomersForWorker).toHaveBeenCalledTimes(1);
+    await mark('completed');
+    await syncIfStale(60_000);
+    expect(submit).toHaveBeenCalledTimes(1);
+    await db.sync_meta.put({ key: 'lastSyncedAt', value: '2026-01-01T00:00:00Z' });
+    await syncIfStale(60_000);
+    expect(listCustomersForWorker).toHaveBeenCalledTimes(3);
   });
 
   it('a server row with a different id replaces the local one for that day', async () => {

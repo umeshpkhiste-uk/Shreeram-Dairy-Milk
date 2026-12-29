@@ -11,13 +11,19 @@ app closing before it syncs.
 ## Architecture
 
 - **Local data** (`src/lib/db`): Dexie (IndexedDB):
-  `cached_customers`, `cached_milk_types`, `local_deliveries` (unique on customer + date + product),
+  `cached_customers`, `cached_milk_types`, `counted_days`, `local_deliveries` (unique on customer + date + product),
   `sync_outbox`, `sync_meta` (the signed-in worker's profile and last sync time). Opened with
   strict durability, so a committed mark survives the phone dying. `navigator.storage.persist()`
   is requested at startup; Chrome decides (installing the app makes a grant likely), and a
   refusal is only logged.
-- **Sync** (`src/lib/sync`): startup, foreground, connectivity restored, and manual. No
-  Background Sync API.
+- **Sync** (`src/lib/sync`): startup, foreground, connectivity restored, and manual. While the app
+  is open and on screen it also checks every minute: it syncs when a record is waiting, or when the
+  last sync is over five minutes old. No Background Sync API.
+- **Same days as the admin** (`src/lib/customer-days.ts`): a day counts as delivered from 9 AM unless
+  it is marked otherwise. Past days come from `worker_counted_days` (quantities as billed, no
+  prices) into `counted_days`; today is worked out on the phone. A customer is on the route from
+  their start date, and an item on alternate days only on its days. The phone keeps the last 14
+  days; a whole month in the calendar needs a connection.
 - **Service worker**: Serwist precaches all static assets and the HTML of every screen except
   `/login`. There is no runtime caching, so Supabase responses are never stored in it. Built by
   `serwist build` after `next build` into `public/sw.js` (git-ignored).
@@ -90,6 +96,14 @@ the first deploy it did not, though the build was green: Vercel moves the HTML b
 - `/orders`, with a Pixel user agent and 360 px touch viewport (emulated, not a device).
 - Lighthouse on `/today` (snapshot, mobile): accessibility 100, best practices 100. This version has no PWA
   category; manifest, icons and an active service worker were checked by hand.
+
+- 2026-12-29, production build in desktop Chrome at phone size against a local stub with 203
+  customers and 2,705 records: all records read past the API's 1000-row limit; a mark made while the
+  server failed was kept and sent by itself within a minute of its return, and a day the admin undid
+  left the phone in the same sync; every screen, dark mode, offline start and sign-out. Not on a real
+  phone or signed in to the live site. `worker_counted_days` was tested on the live database in a
+  rolled-back transaction: a worker sees only their own active customers; an admin and a signed-out
+  caller are refused.
 
 - Live project, 2026-11-24, one SQL block that always rolls back (temporary workers, customers and
   orders, worker role and JWT claims set; nothing persisted): a missed delivery without a reason is

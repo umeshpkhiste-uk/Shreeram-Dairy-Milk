@@ -1,4 +1,4 @@
-import { db, type CachedCustomer, type CachedMilkType } from './db';
+import { db, type CachedCustomer, type CachedMilkType, type CountedDays } from './db';
 
 /** Replaces the cached customer/route list with a fresh pull from the server. */
 export async function replaceCachedCustomers(customers: CachedCustomer[]) {
@@ -13,6 +13,19 @@ export async function replaceCachedMilkTypes(milkTypes: CachedMilkType[]) {
     await db.cached_milk_types.clear();
     await db.cached_milk_types.bulkPut(milkTypes);
   });
+}
+
+export async function replaceCountedDays(rows: CountedDays[]) {
+  await db.transaction('rw', db.counted_days, async () => {
+    await db.counted_days.clear();
+    await db.counted_days.bulkPut(rows);
+  });
+}
+
+export async function listCountedDays(customerId?: string): Promise<CountedDays[]> {
+  return customerId
+    ? db.counted_days.where('customer_id').equals(customerId).toArray()
+    : db.counted_days.toArray();
 }
 
 /** Route order: sequenced customers first, then by name. */

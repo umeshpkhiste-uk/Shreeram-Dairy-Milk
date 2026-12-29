@@ -18,6 +18,8 @@ export type CachedCustomer = {
   default_daily_quantity_ml: number;
   /** Missing on rows cached before multiple products. */
   extra_products?: ExtraProduct[];
+  /** Missing on rows cached before the route followed it. */
+  delivery_start_date?: string;
   /** Missing on rows cached before alternate days. */
   alternate_days?: AlternateDays[];
   route_sequence: number | null;
@@ -26,6 +28,14 @@ export type CachedCustomer = {
 
 /** `unit` is missing on rows cached before products had units. */
 export type CachedMilkType = { id: string; name: string; unit?: ProductUnit };
+
+/** Days that count as delivered without a record (from 9 AM), as the server has them. */
+export type CountedDays = {
+  customer_id: string;
+  milk_type_id: string;
+  quantity_ml: number;
+  days: string[];
+};
 
 export type LocalDeliverySyncStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
@@ -77,6 +87,7 @@ type MetaRow = { key: 'profile'; value: Profile } | { key: 'lastSyncedAt'; value
 class WorkerDb extends Dexie {
   cached_customers!: EntityTable<CachedCustomer, 'id'>;
   cached_milk_types!: EntityTable<CachedMilkType, 'id'>;
+  counted_days!: Table<CountedDays, [string, string, number]>;
   local_deliveries!: EntityTable<LocalDelivery, 'delivery_id'>;
   sync_outbox!: EntityTable<OutboxItem, 'event_id'>;
   sync_meta!: Table<MetaRow, string>;
@@ -96,6 +107,9 @@ class WorkerDb extends Dexie {
     this.version(2).stores({
       local_deliveries:
         'delivery_id, &[customer_id+delivery_date+milk_type_id], [customer_id+delivery_date], delivery_date',
+    });
+    this.version(3).stores({
+      counted_days: '[customer_id+milk_type_id+quantity_ml], customer_id',
     });
   }
 }

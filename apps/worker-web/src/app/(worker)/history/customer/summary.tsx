@@ -2,31 +2,39 @@
 
 import { useSearchParams } from 'next/navigation';
 
-import { formatQuantityTotal, shiftDate, todayInBusinessTimezone } from '@shreeram/shared';
+import { formatQuantityTotal, shiftDate } from '@shreeram/shared';
 
-import { Card, EmptyState, LoadingState, Row, Title } from '@/components/ui';
-import { getCachedCustomer, getCachedMilkTypes } from '@/lib/db/cache-repo';
+import { BackLink, Card, EmptyState, LoadingState, Row, Stat, Title } from '@/components/ui';
+import { customerDays } from '@/lib/customer-days';
+import { getCachedCustomer, getCachedMilkTypes, listCountedDays } from '@/lib/db/cache-repo';
 import { listLocalDeliveriesForCustomerInRange } from '@/lib/db/deliveries-repo';
 import { useLive } from '@/lib/db/use-live';
 import { HISTORY_DAYS, summarizeHistory } from '@/lib/history-summary';
+import { useToday, useTodayCounts } from '@/lib/use-today';
 
 /** Numbers-only summary for one customer — counts and total quantity, no per-day rows. */
 export function CustomerDeliverySummary() {
   const customerId = useSearchParams().get('id') ?? '';
-  const data = useLive(async () => {
-    const today = todayInBusinessTimezone();
-    return {
-      customer: await getCachedCustomer(customerId),
-      milkTypes: await getCachedMilkTypes(),
-      deliveries: await listLocalDeliveriesForCustomerInRange(
-        customerId,
-        shiftDate(today, -HISTORY_DAYS),
-        today,
-      ),
-    };
-  }, [customerId]);
+  const today = useToday();
+  const todayCounts = useTodayCounts();
+  const data = useLive(
+    async () =>
+      today === null
+        ? undefined
+        : {
+            customer: await getCachedCustomer(customerId),
+            milkTypes: await getCachedMilkTypes(),
+            countedDays: await listCountedDays(customerId),
+            deliveries: await listLocalDeliveriesForCustomerInRange(
+              customerId,
+              shiftDate(today, 1 - HISTORY_DAYS),
+              today,
+            ),
+          },
+    [customerId, today],
+  );
 
-  if (!data) return <LoadingState label="Loading summary…" />;
+  if (!data || !today) return <LoadingState label="Loading summary…" />;
   if (!data.customer) {
     return (
       <EmptyState
@@ -36,24 +44,28 @@ export function CustomerDeliverySummary() {
     );
   }
 
-  const summary = summarizeHistory(data.deliveries);
+  const summary = summarizeHistory(
+    customerDays(data.customer, data.deliveries, data.countedDays, today, todayCounts),
+    shiftDate(today, 1 - HISTORY_DAYS),
+    today,
+  );
   return (
     <>
-      <a href="/history" className="flex min-h-12 w-fit items-center rounded-md border border-border px-4 text-base font-semibold text-text hover:bg-surface-muted">
-        ‹ Delivery History
-      </a>
-      <Title>{data.customer.full_name}</Title>
-      <p className="text-text-secondary">{data.customer.address}</p>
-      {data.deliveries.length === 0 ? (
-        <EmptyState
-          title="No deliveries recorded yet"
-          description={`No deliveries in the last ${HISTORY_DAYS} days.`}
-        />
+      <BackLink href="/history">Delivery History</BackLink>
+      <div>
+        <Title>{data.customer.full_name}</Title>
+        <p className="mt-1 text-text-secondary">{data.customer.address}</p>
+      </div>
+      {summary.delivered + summary.missed + summary.skipped === 0 ? (
+        <EmptyState title="No deliveries yet" description={`No deliveries in the last ${HISTORY_DAYS} days.`} />
       ) : (
-        <Card className="flex flex-col gap-2">
-          <Row label="Delivered" value={summary.delivered} />
-          <Row label="Missed" value={summary.missed} />
-          <Row label="Skipped" value={summary.skipped} />
+        <Card className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">Last {HISTORY_DAYS} days</h2>
+          <dl className="grid grid-cols-3 gap-2">
+            <Stat label="Days delivered" value={summary.delivered} />
+            <Stat label="Missed" value={summary.missed} />
+            <Stat label="Not to deliver" value={summary.skipped} />
+          </dl>
           <Row
             label="Total quantity"
             value={formatQuantityTotal(

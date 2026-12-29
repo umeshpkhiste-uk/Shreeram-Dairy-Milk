@@ -16,10 +16,6 @@ export async function countFailedOutboxItems(): Promise<number> {
   return db.sync_outbox.where('status').equals('failed').count();
 }
 
-export async function listOutboxItems(): Promise<OutboxItem[]> {
-  return db.sync_outbox.orderBy('created_at').reverse().toArray();
-}
-
 export async function markOutboxInFlight(eventId: string) {
   await db.sync_outbox.update(eventId, { status: 'in_flight' });
 }
