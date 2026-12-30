@@ -1,4 +1,4 @@
-import { mergeDeliveryReport, type CustomerRow, type DeliveryRow } from './metrics';
+import { liveCustomerCounts, mergeDeliveryReport, type CustomerRow, type DeliveryRow } from './metrics';
 
 function customer(overrides: Partial<CustomerRow> = {}): CustomerRow {
   return {
@@ -65,5 +65,30 @@ describe('mergeDeliveryReport', () => {
       '2026-01-15',
     );
     expect(rows[0].delivery?.status).toBe('partial');
+  });
+});
+
+describe('liveCustomerCounts', () => {
+  it('counts each live customer once, and the parts add up', () => {
+    const customers = [
+      customer({ id: 'two-products' }),
+      customer({ id: 'told-not-to' }),
+      customer({ id: 'alternate-off' }),
+      customer({ id: 'later', delivery_start_date: '2026-01-20' }),
+      customer({ id: 'stopped', status: 'inactive' }),
+    ];
+    const row = (id: string, status: string) => ({ customer: { id }, status });
+    const report = [
+      row('two-products', 'completed'),
+      row('two-products', 'missed'),
+      row('told-not-to', 'skipped'),
+      row('stopped', 'completed'),
+    ];
+    expect(liveCustomerCounts(customers, report, '2026-01-15')).toEqual({
+      live: 4,
+      getting: 1,
+      off: 2,
+      starting: 1,
+    });
   });
 });

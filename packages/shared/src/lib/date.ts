@@ -1,6 +1,6 @@
 /** The business day in Asia/Kolkata — docs/architecture.md rule 9. */
-export function todayInBusinessTimezone(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+export function todayInBusinessTimezone(at = new Date()): string {
+  return at.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
 /** From this hour in India a day counts as delivered, unless it is marked otherwise. */

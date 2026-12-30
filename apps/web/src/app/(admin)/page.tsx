@@ -5,9 +5,11 @@ import {
   formatBillingMonth,
   formatDateWithWeekday,
   formatPaiseAsRupees,
+  liveCustomerCounts,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
+import { LiveRefresh } from '@/components/live-refresh';
 import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
 import { listInboxItems, listNotificationItems, type AttentionItem } from '@/lib/data/attention';
 import { getBillingMonthTotals } from '@/lib/data/bills';
@@ -45,6 +47,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       ),
     ]);
   const delivered = report.filter((r) => r.status === 'completed' || r.status === 'partial').length;
+  const customers = liveCustomerCounts(activeCustomers, report, date);
+  const addedToday = activeCustomers.filter(
+    (c) => todayInBusinessTimezone(new Date(c.created_at)) === today,
+  ).length;
+  const unassigned = activeCustomers.filter((c) => !c.assigned_worker_id).length;
+  const day = date === today ? 'today' : 'that day';
   const salesPaise = report.reduce((sum, r) => sum + r.amountPaise, 0);
 
   const attention = [
@@ -58,12 +66,13 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const progress = [...workers.map((w) => ({ id: w.id as string | null, name: w.fullName })), { id: null, name: 'Not assigned' }]
     .map((w) => {
       const own = report.filter((r) => r.workerId === w.id);
-      return { ...w, due: own.length, done: own.filter((r) => r.delivery !== null).length };
+      return { ...w, due: own.length, done: own.filter((r) => r.status === 'completed' || r.status === 'partial').length };
     })
     .filter((w) => w.due > 0);
 
   return (
     <div>
+      <LiveRefresh />
       <PageHeader
         title="Dashboard"
         description={formatDateWithWeekday(date)}
@@ -90,9 +99,34 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         <Card className="lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
+              <h2 className="font-semibold text-text">Live customers</h2>
+              <Link
+                href="/customers"
+                aria-label={`${customers.live} live customers, open Customers`}
+                className="text-4xl font-semibold text-primary tabular-nums hover:underline"
+              >
+                {customers.live}
+              </Link>
+            </div>
+            <Link href="/customers" className={buttonClass('info')}>
+              Open customers
+            </Link>
+          </div>
+          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <CustomerCount label={`To deliver ${day}`} count={customers.getting} href={`/deliveries?date=${date}`} />
+            <CustomerCount label={`No delivery ${day}`} count={customers.off} />
+            <CustomerCount label="Starting later" count={customers.starting} />
+            <CustomerCount label="Added today" count={addedToday} />
+            <CustomerCount label="Without a worker" count={unassigned} href="/customers?worker=none" />
+          </ul>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
               <h2 className="font-semibold text-text">Deliveries</h2>
               <p className="text-sm text-text-secondary">
-                {delivered} of {report.length} delivered · estimated sales {formatPaiseAsRupees(salesPaise)}
+                {delivered} of {report.length} delivered (each product counts once) · estimated sales {formatPaiseAsRupees(salesPaise)}
               </p>
             </div>
             <Link href={`/deliveries?date=${date}`} className={buttonClass('info')}>
@@ -135,7 +169,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                 <div className="flex justify-between gap-4">
                   <span className="font-medium text-text">{w.name}</span>
                   <span className="text-text-secondary tabular-nums">
-                    {w.done} of {w.due} recorded
+                    {w.done} of {w.due} delivered
                   </span>
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
@@ -202,7 +236,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       </div>
 
       <p className="mt-6 text-sm text-text-secondary">
-        {activeCustomers.length} active customers · {workers.filter((w) => w.isActive).length} active workers.
+        {workers.filter((w) => w.isActive).length} active workers. The numbers update by themselves every minute.
         A day counts as delivered from 9 AM, unless it is marked not to deliver.
       </p>
     </div>
@@ -215,6 +249,26 @@ function countByLabel(items: AttentionItem[]) {
     groups.set(label, { label, tone, count: (groups.get(label)?.count ?? 0) + 1 });
   }
   return [...groups.values()];
+}
+
+function CustomerCount({ label, count, href }: { label: string; count: number; href?: string }) {
+  const content = (
+    <>
+      <span className="block text-sm text-text-secondary">{label}</span>
+      <span className="text-xl font-semibold text-text tabular-nums">{count}</span>
+    </>
+  );
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className="block rounded-md px-2 py-1.5 transition hover:bg-surface-muted">
+          {content}
+        </Link>
+      ) : (
+        <div className="px-2 py-1.5">{content}</div>
+      )}
+    </li>
+  );
 }
 
 function Figure({ label, value }: { label: string; value: string }) {

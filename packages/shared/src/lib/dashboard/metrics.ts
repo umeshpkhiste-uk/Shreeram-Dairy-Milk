@@ -37,3 +37,19 @@ export function mergeDeliveryReport(
     ).map((product) => ({ customer, ...product })),
   );
 }
+
+/**
+ * Each live customer once, by what happens on `date`: `getting` something, `off` (not to
+ * deliver, or the day off of alternate days), or `starting` later. The three add up to `live`.
+ */
+export function liveCustomerCounts(
+  customers: Pick<CustomerRow, 'id' | 'status' | 'delivery_start_date'>[],
+  report: { customer: Pick<CustomerRow, 'id'>; status: string }[],
+  date: string,
+) {
+  const due = new Set(report.filter((r) => r.status !== 'skipped').map((r) => r.customer.id));
+  const live = customers.filter((c) => c.status === 'active');
+  const getting = live.filter((c) => due.has(c.id)).length;
+  const starting = live.filter((c) => !due.has(c.id) && c.delivery_start_date > date).length;
+  return { live: live.length, getting, off: live.length - getting - starting, starting };
+}
