@@ -112,8 +112,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               Open customers
             </Link>
           </div>
-          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
             <CustomerCount label={`To deliver ${day}`} count={customers.getting} href={`/deliveries?date=${date}`} />
+            <CustomerCount label="Double delivery" count={customers.double} />
             <CustomerCount label={`No delivery ${day}`} count={customers.off} />
             <CustomerCount label="Starting later" count={customers.starting} />
             <CustomerCount label="Added today" count={addedToday} />
@@ -126,7 +127,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             <div>
               <h2 className="font-semibold text-text">Deliveries</h2>
               <p className="text-sm text-text-secondary">
-                {delivered} of {report.length} delivered (each product counts once) · estimated sales {formatPaiseAsRupees(salesPaise)}
+                {delivered} of {report.length} delivered (a customer with two products counts as two) · estimated sales {formatPaiseAsRupees(salesPaise)}
               </p>
             </div>
             <Link href={`/deliveries?date=${date}`} className={buttonClass('info')}>

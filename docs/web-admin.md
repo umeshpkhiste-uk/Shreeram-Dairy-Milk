@@ -68,7 +68,7 @@ All under `src/app/(admin)/*` except `/login` — the route group's `layout.tsx`
 
 | Route | Covers |
 |---|---|
-| `/` | Dashboard: live (active) customers first, with how many are to deliver, not delivered, starting later, added today and without a worker (`liveCustomerCounts` in shared); the number opens `/customers`. Then deliveries, workers, quantities, billing and dues for `?date=` (today or a past date). Re-read every minute while on screen (`LiveRefresh`). |
+| `/` | Dashboard: live (active) customers first, with how many are to deliver, double delivery (two or more products that day), no delivery, starting later, added today and without a worker (`liveCustomerCounts` in shared); the number opens `/customers`. Then deliveries, workers, quantities, billing and dues for `?date=` (today or a past date). Re-read every minute while on screen (`LiveRefresh`). |
 | `/customers`, `/customers/new`, `/customers/[id]` | List/filter/search, create, edit, deactivate/reactivate, customer-specific effective-dated pricing, billing history links. |
 | `/workers` | Worker accounts (create via the Edge Function), routes, route assignment, activate/deactivate — closes a gap neither app had before (no deactivate-worker UI existed anywhere). |
 | `/deliveries` | The daily delivery report — same left-join logic as the mobile app's admin screen, but a day with no record counts as delivered from 9 AM (before that: planned), one row per customer and product. Each customer name links to `/deliveries/[customerId]`. |
