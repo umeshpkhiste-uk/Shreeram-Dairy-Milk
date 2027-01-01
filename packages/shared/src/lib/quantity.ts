@@ -5,15 +5,23 @@ import type { ProductUnit } from '../types/database';
  * (millilitres for litre-priced products, grams for kg-priced products) —
  * never floating point. This is the only place a user-typed decimal (e.g.
  * "1.5" litres) is converted to that integer, so rounding stays consistent.
+ * The unit may be typed after the number, in any case: "1500 g", "1.5Kg", "500 ML".
+ * A plain number is in L or Kg. Null for anything else, also a unit of the other kind.
  */
-export function parseQuantityToBaseUnit(input: string): number | null {
-  const trimmed = input.trim();
-  if (!/^\d+(\.\d{1,3})?$/.test(trimmed)) {
-    return null;
-  }
-  const value = Math.round(Number(trimmed) * 1000);
-  return value > 0 ? value : null;
+export function parseQuantityToBaseUnit(input: string, unit: ProductUnit): number | null {
+  const [, number, typedUnit] = /^(\d+(?:\.\d{1,3})?)\s*([a-z]*)$/.exec(input.trim().toLowerCase()) ?? [];
+  if (number === undefined) return null;
+  const words = UNIT_WORDS[unit];
+  const isSmall = words.small.includes(typedUnit);
+  if (typedUnit !== '' && !isSmall && !words.large.includes(typedUnit)) return null;
+  const value = isSmall ? Number(number) : Math.round(Number(number) * 1000);
+  return value > 0 && Number.isInteger(value) ? value : null;
 }
+
+const UNIT_WORDS = {
+  litre: { small: ['ml'], large: ['l', 'ltr', 'litre', 'litres', 'liter', 'liters'] },
+  kg: { small: ['g', 'gm', 'gms', 'gram', 'grams'], large: ['kg', 'kgs'] },
+};
 
 const UNITS = {
   litre: { small: 'ml', large: 'L' },

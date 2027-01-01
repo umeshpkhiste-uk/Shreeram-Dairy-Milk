@@ -1,6 +1,6 @@
 'use server';
 
-import { errorMessage, parseQuantityToBaseUnit, upiPayUrl, type PaymentMethod } from '@shreeram/shared';
+import { errorMessage, parseQuantityToBaseUnit, upiPayUrl, type PaymentMethod, type ProductUnit } from '@shreeram/shared';
 import { revalidatePath } from 'next/cache';
 
 import QRCode from 'qrcode';
@@ -24,15 +24,15 @@ export type ActionState = { error: string | null };
 
 function parseItemsFromFormData(
   formData: FormData,
-  products: { id: string; name: string }[],
+  products: { id: string; name: string; unit: ProductUnit }[],
 ): { productId: string; quantity: number }[] | { error: string } {
   const items: { productId: string; quantity: number }[] = [];
   for (const product of products) {
     const raw = String(formData.get(`quantity_${product.id}`) ?? '').trim();
     if (!raw) continue;
-    const quantity = parseQuantityToBaseUnit(raw);
+    const quantity = parseQuantityToBaseUnit(raw, product.unit);
     if (quantity === null) {
-      return { error: `Enter a valid quantity for ${product.name} (e.g. 1 or 0.5).` };
+      return { error: `Enter a valid quantity for ${product.name} (e.g. ${product.unit === 'kg' ? '500 g or 1.5 Kg' : '500 ml or 1.5 L'}).` };
     }
     items.push({ productId: product.id, quantity });
   }
@@ -98,8 +98,8 @@ export async function updateOrderItemsAction(
     getOrder(supabase, orderId),
   ]);
   // What is already on the order stays editable after the item was turned off.
-  const products = new Map<string, { id: string; name: string }>(
-    (order?.items ?? []).map((i) => [i.productId, { id: i.productId, name: i.productName }]),
+  const products = new Map<string, { id: string; name: string; unit: ProductUnit }>(
+    (order?.items ?? []).map((i) => [i.productId, { id: i.productId, name: i.productName, unit: i.unit }]),
   );
   for (const product of active) products.set(product.id, product);
   const items = parseItemsFromFormData(formData, [...products.values()]);

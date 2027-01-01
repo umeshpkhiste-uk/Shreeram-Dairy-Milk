@@ -34,11 +34,10 @@ export function OrderItemsEditor({
           return (
             <label key={p.id} className="flex items-center justify-between gap-2 text-sm text-text">
               <span>
-                {p.name} ({p.unit === 'litre' ? 'L' : 'Kg'})
+                {p.name} ({p.unit === 'litre' ? 'L or ml' : 'Kg or g'})
               </span>
               <input
                 type="text"
-                inputMode="decimal"
                 name={`quantity_${p.id}`}
                 defaultValue={defaultValue}
                 placeholder="0"

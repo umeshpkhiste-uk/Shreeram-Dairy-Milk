@@ -26,7 +26,7 @@ export type OrderCustomer = {
   lastOrder: { date: string; items: { productId: string; productName: string; quantity: number }[] } | null;
 };
 type Product = { id: string; name: string; unit: 'litre' | 'kg'; price_paise: number };
-/** The quantity as typed, in L or Kg, so it can still be changed in the summary. */
+/** The quantity as typed, e.g. "500 g", so it can still be changed in the summary. */
 type Line = { productId: string; quantity: string };
 
 /** One-tap quantities in the base unit (ml or grams). */
@@ -47,6 +47,8 @@ const QUICK_QUANTITIES = {
 
 const INPUT_CLASS =
   'rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary';
+
+const QUANTITY_HINT = { kg: '500 g or 1.5 Kg', litre: '500 ml or 1.5 L' } as const;
 
 /** Rounded the same way as the create_order database function, which sets the real amount. */
 function lineAmountPaise(product: Product, quantity: number): number {
@@ -116,12 +118,13 @@ export function OrderForm({
   const selected = lines.flatMap((line) => {
     const product = products.find((p) => p.id === line.productId);
     if (!product) return [];
-    const base = parseQuantityToBaseUnit(line.quantity);
+    const base = parseQuantityToBaseUnit(line.quantity, product.unit);
     return [
       { product, typed: line.quantity, quantity: base, amountPaise: base === null ? 0 : lineAmountPaise(product, base) },
     ];
   });
-  const pickedQuantity = parseQuantityToBaseUnit(quantity);
+  const pickedQuantity = picked ? parseQuantityToBaseUnit(quantity, picked.unit) : null;
+  const noUnitTyped = /^[\d.]+$/.test(quantity.trim());
   const totalPaise = selected.reduce((sum, l) => sum + l.amountPaise, 0);
 
   /** Moves the picked item to the list. False when it needs fixing first. */
@@ -131,10 +134,10 @@ export function OrderForm({
       return false;
     }
     if (pickedQuantity === null) {
-      setItemError(`Enter a valid quantity for ${picked.name} (e.g. 1 or 0.5).`);
+      setItemError(`Enter a valid quantity for ${picked.name} (e.g. ${QUANTITY_HINT[picked.unit]}).`);
       return false;
     }
-    setLines([...lines, { productId: picked.id, quantity: String(pickedQuantity / 1000) }]);
+    setLines([...lines, { productId: picked.id, quantity: noUnitTyped ? `${quantity.trim()} ${unitLabel(picked.unit)}` : quantity.trim() }]);
     setPickedId('');
     setQuantity('');
     setItemError(null);
@@ -207,7 +210,10 @@ export function OrderForm({
                         // Anything already added stays.
                         setLines([
                           ...lines.filter((l) => !repeatable.some((i) => i.productId === l.productId)),
-                          ...repeatable.map(({ productId, quantity: qty }) => ({ productId, quantity: String(qty / 1000) })),
+                          ...repeatable.map(({ productId, quantity: qty }) => ({
+                            productId,
+                            quantity: `${qty / 1000} ${unitLabel(products.find((p) => p.id === productId)?.unit)}`,
+                          })),
                         ]);
                         setPickedId('');
                         setQuantity('');
@@ -309,10 +315,9 @@ export function OrderForm({
             </div>
             <div className="flex flex-wrap items-end gap-3">
               <label className="flex flex-col gap-1 text-sm font-medium text-text">
-                Quantity{picked ? ` (${unitLabel(picked.unit)})` : ''}
+                Quantity{picked ? ` (${picked.unit === 'kg' ? 'Kg or g' : 'L or ml'})` : ''}
                 <input
                   type="text"
-                  inputMode="decimal"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
                   onKeyDown={(e) => {
@@ -321,7 +326,7 @@ export function OrderForm({
                     addPicked();
                   }}
                   placeholder="0"
-                  className={`w-24 tabular-nums ${INPUT_CLASS}`}
+                  className={`w-32 tabular-nums ${INPUT_CLASS}`}
                 />
               </label>
               {picked ? (
@@ -332,7 +337,7 @@ export function OrderForm({
                       type="button"
                       aria-pressed={pickedQuantity === base}
                       className={pickedQuantity === base ? '!border-primary bg-primary-muted' : ''}
-                      onClick={() => setQuantity(String(base / 1000))}
+                      onClick={() => setQuantity(label)}
                     >
                       {label}
                     </SecondaryButton>
@@ -351,6 +356,12 @@ export function OrderForm({
                 Add item
               </InfoButton>
             </div>
+            {picked && noUnitTyped && pickedQuantity !== null && pickedQuantity >= 100_000 ? (
+              <p role="status" className="rounded-md bg-warning-bg px-3 py-2 text-sm text-warning">
+                This is {quantity.trim()} {unitLabel(picked.unit)}. For {picked.unit === 'kg' ? 'grams' : 'millilitres'}, type{' '}
+                {quantity.trim()} {picked.unit === 'kg' ? 'g' : 'ml'}.
+              </p>
+            ) : null}
             {itemError ? <ErrorText message={itemError} /> : null}
           </section>
 
@@ -394,8 +405,7 @@ export function OrderForm({
                     <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-text-secondary tabular-nums">
                       <input
                         type="text"
-                        inputMode="decimal"
-                        aria-label={`Quantity of ${product.name} in ${unitLabel(product.unit)}`}
+                        aria-label={`Quantity of ${product.name}`}
                         aria-invalid={qty === null}
                         value={typed}
                         onChange={(e) =>
@@ -406,13 +416,13 @@ export function OrderForm({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') e.preventDefault();
                         }}
-                        className="w-14 rounded-md border border-border bg-surface px-2 py-1 text-right text-text outline-none focus:border-primary aria-invalid:border-danger"
+                        className="w-20 rounded-md border border-border bg-surface px-2 py-1 text-right text-text outline-none focus:border-primary aria-invalid:border-danger"
                       />
-                      {unitLabel(product.unit)} × {formatPaiseAsRupees(product.price_paise)}
+                      × {formatPaiseAsRupees(product.price_paise)}/{unitLabel(product.unit)}
                     </div>
                     {qty === null ? (
                       <p role="alert" className="mt-1 text-danger">
-                        Enter a quantity, e.g. 1 or 0.5
+                        Enter a quantity, e.g. {QUANTITY_HINT[product.unit]}
                       </p>
                     ) : null}
                   </div>
@@ -459,10 +469,10 @@ export function OrderForm({
             Worker: {workerName}
           </p>
           <ul className="divide-y divide-border border-y border-border">
-            {selected.map(({ product, typed, amountPaise }) => (
+            {selected.map(({ product, quantity: qty, amountPaise }) => (
               <li key={product.id} className="flex justify-between gap-4 py-2">
                 <span>
-                  {product.name} · {typed} {unitLabel(product.unit)}
+                  {product.name} · {(qty ?? 0) / 1000} {unitLabel(product.unit)}
                 </span>
                 <span>{formatPaiseAsRupees(amountPaise)}</span>
               </li>
