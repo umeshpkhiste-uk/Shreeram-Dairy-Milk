@@ -3,6 +3,9 @@ import type { BillPdfData, Database } from '@shreeram/shared';
 import { contains } from './customers';
 import type { SupabaseServerClient } from './types';
 
+/** Real billing starts here (owner's decision); earlier months are not billed or reported as missing. */
+export const FIRST_BILLED_MONTH = '2027-01-01';
+
 export type MonthlyBillRow = Database['public']['Tables']['monthly_bills']['Row'];
 export type BillAdjustmentRow = Database['public']['Tables']['bill_adjustments']['Row'];
 export type PaymentRow = Database['public']['Tables']['payments']['Row'];
@@ -240,14 +243,14 @@ export async function deleteBill(supabase: SupabaseServerClient, billId: string)
   if (error) throw error;
 }
 
-/** Finished months from `from` on with something to charge and no bill. */
+/** Finished months from `from` on (never before FIRST_BILLED_MONTH) with something to charge and no bill. */
 export async function listUnbilledMonths(
   supabase: SupabaseServerClient,
   from: string,
   customerId?: string,
 ): Promise<{ customer_id: string; billing_month: string; amount_paise: number }[]> {
   const { data, error } = await supabase.rpc('list_unbilled_months', {
-    p_from: from,
+    p_from: from > FIRST_BILLED_MONTH ? from : FIRST_BILLED_MONTH,
     p_customer_id: customerId,
   });
   if (error) throw error;

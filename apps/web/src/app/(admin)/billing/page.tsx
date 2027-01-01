@@ -13,7 +13,7 @@ import {
 import { customerCount, FILTER_FIELD_CLASS, MonthSwitcher, readTableState, SortHeading, TableFooter, Totals } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
-import { BILLING_SORT_COLUMNS, countDrafts, getBillingMonthTotals, listBillingPage, listBillsToCheck } from '@/lib/data/bills';
+import { BILLING_SORT_COLUMNS, countDrafts, FIRST_BILLED_MONTH, getBillingMonthTotals, listBillingPage, listBillsToCheck } from '@/lib/data/bills';
 import { createClient } from '@/lib/supabase/server';
 
 import { createMissingBillsAction } from './actions';
@@ -22,8 +22,6 @@ import { CreateBillButton } from './create-bill-button';
 import { GenerateAllCard } from './generate-all-card';
 
 const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
-// Real billing starts here; bills for earlier months would add old dues to it.
-const FIRST_BILLED_MONTH = '2027-01-01';
 const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
@@ -227,9 +225,9 @@ export default async function BillingListPage({ searchParams }: PageProps) {
                         <Link href={`/billing/${row.bill_id}`} className={`inline-block ${buttonClass('info')}`}>
                           View
                         </Link>
-                      ) : (
+                      ) : month >= FIRST_BILLED_MONTH ? (
                         <CreateBillButton key={month} customerId={row.customer_id} month={month} />
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 ))

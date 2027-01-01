@@ -14,6 +14,7 @@ import {
   formatDate,
   formatDateTime,
   formatDateWithWeekday,
+  formatBillingMonth,
   formatPaiseAsRupees,
   formatQuantity,
   formatQuantityTotal,
@@ -34,7 +35,7 @@ import {
   SecondaryButton,
   WarningButton,
 } from '@/components/ui';
-import { listBillsForCustomer } from '@/lib/data/bills';
+import { FIRST_BILLED_MONTH, listBillsForCustomer } from '@/lib/data/bills';
 import { statusesByDay } from '@/lib/data/day-report';
 import {
   listAlternateDays,
@@ -141,6 +142,7 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
     isDue(date) &&
     products.some((p) => alternateDay(alternateDays, p.milkTypeId, date) === 'due');
 
+  const canCreateBill = month >= FIRST_BILLED_MONTH;
   const monthLabel = new Date(`${month}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
@@ -482,11 +484,15 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
           </div>
         ) : (
           <EmptyState
-            title="No bill created for this month yet"
-            description="Create a draft bill to see totals and share a PDF with the customer."
+            title={canCreateBill ? 'No bill created for this month yet' : 'No bill for this month'}
+            description={
+              canCreateBill
+                ? 'Create a draft bill to see totals and share a PDF with the customer.'
+                : `Billing starts from ${formatBillingMonth(FIRST_BILLED_MONTH)}.`
+            }
           />
         )}
-        {!bill ? (
+        {!bill && canCreateBill ? (
           <ActionForm
             key={month}
             action={createBillForMonthAction.bind(null, customerId, month)}
