@@ -89,7 +89,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
   ] as const;
   const tab = tabs.find(([key]) => key === tabParam)?.[0] ?? 'overview';
 
-  // Same rule as resolve_milk_price_paise: the customer's own rate, else the standard price.
+  // Same rule as resolve_milk_price_paise: the customer's own rate, else the price in Settings.
   // effective_to is the first day the rate no longer holds.
   const isCurrent = (r: { effective_from: string; effective_to: string | null }) =>
     r.effective_from <= today && (r.effective_to === null || r.effective_to > today);
@@ -319,8 +319,8 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
           <h2 className="font-semibold text-text">Customer&rsquo;s own rates</h2>
           <p className="mt-1 mb-4 max-w-2xl text-sm text-text-secondary">
             A new rate is charged from its start date, also for days already recorded; a bill it
-            changes is marked to be generated again. Products without a rate here use the standard
-            price.
+            changes is marked to be generated again. Products without a rate here use the price
+            in Settings.
           </p>
           <RateForm milkTypes={milkTypes} action={setCustomerRateAction.bind(null, id)} />
           {rates.length > 0 ? (

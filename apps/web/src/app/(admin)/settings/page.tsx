@@ -27,7 +27,8 @@ export default async function SettingsPage() {
         <h2 className="mb-1 text-lg font-semibold text-text">Order items ({products.length})</h2>
         <p className="mb-4 text-sm text-text-secondary">
           The catalog used on the New Order page (paneer, ghee, dahi, milk by the one-off, etc.).
-          Update a price here and it applies to every order placed from now on.
+          Update a price here and it applies to every order placed from now on, and from today to
+          the daily deliveries of every customer without their own rate. Earlier days keep the old price.
         </p>
         <NewOrderItemForm action={createOrderItemAction} />
         {products.length > 0 ? (

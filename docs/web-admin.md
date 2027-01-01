@@ -196,8 +196,9 @@ asked for more control over it:
   (delete + reinsert) — mirrors `create_order`'s price-resolution logic exactly.
 - **Settings** no longer has a "Milk types" editor — it was replaced outright by an "Order items"
   section (same add/edit-price/deactivate UI, now over the `products` table) per owner request.
-  This was a deliberate trade-off the owner confirmed: there is now no website UI to edit the
-  recurring daily-subscription milk price (`milk_types.default_price_paise`) — `listAllMilkTypes`
+  Since 01/01/2027 the price set there is also the daily price (`milk_types.default_price_paise`)
+  of customers without their own rate, from the day it is changed (trigger `products_copy_price`);
+  open bills follow at once, also for a customer's own rate. `listAllMilkTypes`
   is still used elsewhere (customer forms, billing) to read milk type names, but `createMilkType`/
   `updateMilkType` were removed as dead code alongside the UI.
 
