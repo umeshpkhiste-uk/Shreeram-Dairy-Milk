@@ -2,6 +2,7 @@ import {
   firstOfMonth,
   formatBillingMonth,
   formatPaiseAsRupees,
+  parseRupeesToPaise,
   shiftMonth,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
@@ -30,7 +31,7 @@ import { DeleteBillButton } from '../billing/delete-bill-button';
 
 import { buildBillingSummaryRows, sumBillingSummaryTotals } from './billing-summary';
 
-const FILTERS = ['name', 'bill', 'due'] as const;
+const FILTERS = ['name', 'bill', 'previous', 'billed', 'paid', 'due', 'dueFrom'] as const;
 const SORT_FIELDS = {
   name: 'customerName',
   previous: 'previousPaise',
@@ -40,6 +41,9 @@ const SORT_FIELDS = {
 } as const;
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
+/** Whether an amount is at least what was typed; an empty or unfinished box matches everything. */
+const atLeast = (paise: number, typed: string | undefined) => paise >= (parseRupeesToPaise(typed ?? '') ?? -Infinity);
+
 type PageProps = { searchParams: Promise<Params> };
 
 export default async function ReportsPage({ searchParams }: PageProps) {
@@ -66,6 +70,10 @@ export default async function ReportsPage({ searchParams }: PageProps) {
       (r) =>
         matches(r.customerName, params.name) &&
         matches(r.billNumber, params.bill) &&
+        atLeast(r.previousPaise, params.previous) &&
+        atLeast(r.billedPaise, params.billed) &&
+        atLeast(r.paidPaise, params.paid) &&
+        atLeast(r.outstandingPaise, params.dueFrom) &&
         (!params.due || (params.due === 'yes' ? r.outstandingPaise > 0 : r.outstandingPaise <= 0)),
     ),
     table,
@@ -128,20 +136,47 @@ export default async function ReportsPage({ searchParams }: PageProps) {
                 <input name="bill" aria-label="Filter by bill number" defaultValue={params.bill} placeholder="Bill number" className={FILTER_FIELD_CLASS} />
               ),
             },
-            { label: 'Previous', width: 11, sortBy: 'previous', descendingFirst: true },
-            { label: 'Billed', width: 11, sortBy: 'billed', descendingFirst: true },
-            { label: 'Paid', width: 11, sortBy: 'paid', descendingFirst: true },
+            {
+              label: 'Previous',
+              width: 11,
+              sortBy: 'previous',
+              descendingFirst: true,
+              filter: (
+                <input name="previous" inputMode="decimal" aria-label="Filter by lowest previous balance, in rupees" defaultValue={params.previous} placeholder="From ₹" className={FILTER_FIELD_CLASS} />
+              ),
+            },
+            {
+              label: 'Billed',
+              width: 11,
+              sortBy: 'billed',
+              descendingFirst: true,
+              filter: (
+                <input name="billed" inputMode="decimal" aria-label="Filter by lowest billed amount, in rupees" defaultValue={params.billed} placeholder="From ₹" className={FILTER_FIELD_CLASS} />
+              ),
+            },
+            {
+              label: 'Paid',
+              width: 11,
+              sortBy: 'paid',
+              descendingFirst: true,
+              filter: (
+                <input name="paid" inputMode="decimal" aria-label="Filter by lowest paid amount, in rupees" defaultValue={params.paid} placeholder="From ₹" className={FILTER_FIELD_CLASS} />
+              ),
+            },
             {
               label: 'Outstanding',
               width: 13.5,
               sortBy: 'due',
               descendingFirst: true,
               filter: (
-                <select name="due" aria-label="Filter by outstanding" defaultValue={params.due ?? ''} className={FILTER_FIELD_CLASS}>
-                  <option value="">Any</option>
-                  <option value="yes">Due</option>
-                  <option value="no">No dues</option>
-                </select>
+                <div className="flex flex-col gap-1">
+                  <select name="due" aria-label="Filter by outstanding" defaultValue={params.due ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any</option>
+                    <option value="yes">Due</option>
+                    <option value="no">No dues</option>
+                  </select>
+                  <input name="dueFrom" inputMode="decimal" aria-label="Filter by lowest outstanding amount, in rupees" defaultValue={params.dueFrom} placeholder="From ₹" className={FILTER_FIELD_CLASS} />
+                </div>
               ),
             },
             { label: 'Actions', width: 18, hideLabel: true },

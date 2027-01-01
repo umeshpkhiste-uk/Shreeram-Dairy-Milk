@@ -116,7 +116,7 @@ export function ListTable({
           </tr>
           <tr className="list-filters border-b border-border">
             {columns.map((c) => (
-              <td key={c.label} data-label={c.label} className="px-2 pt-1 pb-3">
+              <td key={c.label} data-label={c.label} className="px-2 pt-1 pb-3 align-top">
                 {c.filter}
               </td>
             ))}

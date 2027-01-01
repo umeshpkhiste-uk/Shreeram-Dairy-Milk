@@ -56,7 +56,7 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
             inputMode="decimal"
             aria-label={`Price of ${product.name} per ${unitLabel}`}
             defaultValue={formatPaiseAsRupees(product.price_paise).replace('₹', '')}
-            className="w-20 rounded-md md:w-24 border border-border bg-surface px-3 py-2 text-right text-sm text-text outline-none focus:border-primary"
+            className="w-20 rounded-md md:w-24 border border-border bg-surface px-3 max-md:px-1 py-2 text-right text-sm text-text outline-none focus:border-primary"
           />
           <span className="w-6 text-text-secondary">/{unitLabel}</span>
           <PrimaryButton type="submit" disabled={pricePending}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatPaiseAsRupees } from '@shreeram/shared';
 import { startTransition, useActionState, useState } from 'react';
 
 import { ErrorText, PrimaryButton } from '@/components/ui';
@@ -48,7 +49,7 @@ export function ClaimForm({
             name="amountRupees"
             required
             inputMode="decimal"
-            defaultValue={(duePaise / 100).toFixed(2)}
+            defaultValue={formatPaiseAsRupees(duePaise).slice(1)}
             className={inputClass}
           />
         </label>
