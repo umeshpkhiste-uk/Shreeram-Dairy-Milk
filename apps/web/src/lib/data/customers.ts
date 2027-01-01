@@ -1,4 +1,4 @@
-import type { CustomerFormValues, CustomerStatus, Database } from '@shreeram/shared';
+import { readAll, type CustomerFormValues, type CustomerStatus, type Database } from '@shreeram/shared';
 
 import type { SupabaseServerClient } from './types';
 
@@ -31,9 +31,8 @@ export async function listCustomers(
     query = query.or(`full_name.ilike.%${term}%,mobile_number.ilike.%${term}%`);
   }
 
-  const { data, error } = await query.order('full_name');
-  if (error) throw error;
-  return data ?? [];
+  const sorted = query.order('full_name').order('id');
+  return readAll((from, to) => sorted.range(from, to));
 }
 
 export type CustomerListRow = Database['public']['Views']['customer_list']['Row'];

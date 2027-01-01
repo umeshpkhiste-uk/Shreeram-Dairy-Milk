@@ -1,4 +1,4 @@
-import type { Database } from '@shreeram/shared';
+import { readAll, type Database } from '@shreeram/shared';
 
 import type { SupabaseServerClient } from './types';
 
@@ -7,13 +7,15 @@ export type DeliveryEventRow = Database['public']['Tables']['delivery_events']['
 
 /** Records on workers' phones that the server refused, newest first. */
 export async function listSyncFailures(supabase: SupabaseServerClient): Promise<SyncFailureRow[]> {
-  const { data, error } = await supabase
-    .from('sync_failures')
-    .select('*')
-    .is('dismissed_at', null)
-    .order('reported_at', { ascending: false });
-  if (error) throw error;
-  return data ?? [];
+  return readAll((from, to) =>
+    supabase
+      .from('sync_failures')
+      .select('*')
+      .is('dismissed_at', null)
+      .order('reported_at', { ascending: false })
+      .order('event_id')
+      .range(from, to),
+  );
 }
 
 export async function dismissSyncFailure(

@@ -1,4 +1,4 @@
-import type { BillPdfData, Database } from '@shreeram/shared';
+import { readAll, type BillPdfData, type Database } from '@shreeram/shared';
 
 import { contains } from './customers';
 import type { SupabaseServerClient } from './types';
@@ -90,13 +90,15 @@ export async function listBillsForMonth(
   supabase: SupabaseServerClient,
   billingMonth: string,
 ): Promise<MonthlyBillRow[]> {
-  const { data, error } = await supabase
-    .from('monthly_bills')
-    .select('*')
-    .eq('billing_month', billingMonth)
-    .neq('status', 'voided');
-  if (error) throw error;
-  return data ?? [];
+  return readAll((from, to) =>
+    supabase
+      .from('monthly_bills')
+      .select('*')
+      .eq('billing_month', billingMonth)
+      .neq('status', 'voided')
+      .order('id')
+      .range(from, to),
+  );
 }
 
 export async function getBillWithDetails(
@@ -159,9 +161,13 @@ export async function listBillsToCheck(
   supabase: SupabaseServerClient,
   billingMonth: string,
 ): Promise<BillToCheck[]> {
-  const { data, error } = await supabase.rpc('bills_to_check', { p_month: billingMonth });
-  if (error) throw error;
-  return data ?? [];
+  return readAll((from, to) =>
+    supabase
+      .rpc('bills_to_check', { p_month: billingMonth })
+      .order('full_name')
+      .order('bill_id')
+      .range(from, to),
+  );
 }
 
 /** "No issue": the bill leaves the list until its difference from normal changes. */
@@ -249,12 +255,16 @@ export async function listUnbilledMonths(
   from: string,
   customerId?: string,
 ): Promise<{ customer_id: string; billing_month: string; amount_paise: number }[]> {
-  const { data, error } = await supabase.rpc('list_unbilled_months', {
-    p_from: from > FIRST_BILLED_MONTH ? from : FIRST_BILLED_MONTH,
-    p_customer_id: customerId,
-  });
-  if (error) throw error;
-  return data ?? [];
+  return readAll((first, last) =>
+    supabase
+      .rpc('list_unbilled_months', {
+        p_from: from > FIRST_BILLED_MONTH ? from : FIRST_BILLED_MONTH,
+        p_customer_id: customerId,
+      })
+      .order('billing_month')
+      .order('customer_id')
+      .range(first, last),
+  );
 }
 
 export async function acknowledgeBillFlag(

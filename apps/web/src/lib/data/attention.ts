@@ -3,13 +3,14 @@ import {
   formatBillingMonth,
   formatDate,
   formatPaiseAsRupees,
+  readAll,
+  readByIds,
   shiftMonth,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
 import { listUnbilledMonths } from './bills';
 import { listDeliveriesForDate } from './deliveries';
-import { inGroups } from './in-groups';
 import { listAllMilkTypes } from './milk-types';
 import { listPendingPaymentClaims } from './payments';
 import { listSyncFailures } from './sync';
@@ -25,17 +26,10 @@ export type AttentionItem = {
 };
 
 async function customerNames(supabase: SupabaseServerClient, ids: string[]) {
-  const groups = await Promise.all(
-    inGroups([...new Set(ids)]).map((group) =>
-      supabase.from('customers').select('id, full_name').in('id', group),
-    ),
+  const customers = await readByIds(ids, (group, from, to) =>
+    supabase.from('customers').select('id, full_name').in('id', group).order('id').range(from, to),
   );
-  return new Map(
-    groups.flatMap(({ data, error }) => {
-      if (error) throw error;
-      return (data ?? []).map((c): [string, string] => [c.id, c.full_name]);
-    }),
-  );
+  return new Map(customers.map((c) => [c.id, c.full_name]));
 }
 
 /** Inbox: payments customers say they made, and bills of finished months not generated
@@ -43,15 +37,26 @@ async function customerNames(supabase: SupabaseServerClient, ids: string[]) {
 export async function listInboxItems(supabase: SupabaseServerClient): Promise<AttentionItem[]> {
   const claims = await listPendingPaymentClaims(supabase);
   const thisMonth = firstOfMonth(todayInBusinessTimezone());
-  const { data: bills, error } = await supabase
-    .from('monthly_bills')
-    .select('*')
-    .or(`and(status.eq.draft,billing_month.lt.${thisMonth}),id.in.(${claims.map((c) => c.bill_id).join(',')})`)
-    .order('billing_month', { ascending: false });
-  if (error) throw error;
+  // A claim is only ever on a generated bill, so no bill is in both.
+  const [drafts, claimed] = await Promise.all([
+    readAll((from, to) =>
+      supabase
+        .from('monthly_bills')
+        .select('*')
+        .eq('status', 'draft')
+        .lt('billing_month', thisMonth)
+        .order('billing_month', { ascending: false })
+        .order('id')
+        .range(from, to),
+    ),
+    readByIds(
+      claims.map((c) => c.bill_id),
+      (ids, from, to) => supabase.from('monthly_bills').select('*').in('id', ids).order('id').range(from, to),
+    ),
+  ]);
 
-  const names = await customerNames(supabase, bills.map((b) => b.customer_id));
-  const billById = new Map(bills.map((b) => [b.id, b]));
+  const names = await customerNames(supabase, [...drafts, ...claimed].map((b) => b.customer_id));
+  const billById = new Map(claimed.map((b) => [b.id, b]));
   return [
     ...claims.flatMap((claim): AttentionItem[] => {
       const bill = billById.get(claim.bill_id);
@@ -67,9 +72,7 @@ export async function listInboxItems(supabase: SupabaseServerClient): Promise<At
         },
       ];
     }),
-    ...bills
-      .filter((bill) => bill.status === 'draft')
-      .map(
+    ...drafts.map(
         (bill): AttentionItem => ({
           id: bill.id,
           title: names.get(bill.customer_id) ?? 'Customer',
@@ -89,26 +92,36 @@ export async function listNotificationItems(
   today: string,
 ): Promise<AttentionItem[]> {
   const [conflicts, flagged, todays, milkTypes, unbilled, failures] = await Promise.all([
-    supabase
-      .from('deliveries')
-      .select('*')
-      .eq('has_conflict', true)
-      .order('delivery_date', { ascending: false }),
-    supabase.from('monthly_bills').select('*').eq('flagged_for_review', true).neq('status', 'voided'),
+    readAll((from, to) =>
+      supabase
+        .from('deliveries')
+        .select('*')
+        .eq('has_conflict', true)
+        .order('delivery_date', { ascending: false })
+        .order('id')
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      supabase
+        .from('monthly_bills')
+        .select('*')
+        .eq('flagged_for_review', true)
+        .neq('status', 'voided')
+        .order('id')
+        .range(from, to),
+    ),
     listDeliveriesForDate(supabase, today),
     listAllMilkTypes(supabase),
     // shortcut: the last two finished months, because this runs on every page; the bill page checks all.
     listUnbilledMonths(supabase, shiftMonth(firstOfMonth(today), -2)),
     listSyncFailures(supabase),
   ]);
-  if (conflicts.error) throw conflicts.error;
-  if (flagged.error) throw flagged.error;
 
   const missed = todays.filter((d) => d.status === 'missed');
   const names = await customerNames(supabase, [
     ...missed.map((d) => d.customer_id),
-    ...conflicts.data.map((d) => d.customer_id),
-    ...flagged.data.map((b) => b.customer_id),
+    ...conflicts.map((d) => d.customer_id),
+    ...flagged.map((b) => b.customer_id),
     ...unbilled.map((u) => u.customer_id),
   ]);
 
@@ -119,7 +132,7 @@ export async function listNotificationItems(
     `/deliveries/${customerId}?month=${date.slice(0, 7)}-01&day=${date}`;
 
   return [
-    ...conflicts.data.map(
+    ...conflicts.map(
       (d): AttentionItem => ({
         id: `conflict-${d.id}`,
         title: names.get(d.customer_id) ?? 'Customer',
@@ -129,7 +142,7 @@ export async function listNotificationItems(
         tone: 'danger',
       }),
     ),
-    ...flagged.data.map(
+    ...flagged.map(
       (bill): AttentionItem => ({
         id: `flagged-${bill.id}`,
         title: names.get(bill.customer_id) ?? 'Customer',

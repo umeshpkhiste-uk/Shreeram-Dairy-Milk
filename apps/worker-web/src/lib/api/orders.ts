@@ -1,4 +1,4 @@
-import type { Database } from '@shreeram/shared';
+import { readAll, readByIds, type Database } from '@shreeram/shared';
 
 import { supabase } from '@/lib/supabase/client';
 
@@ -22,25 +22,29 @@ export type WorkerOrder = {
  * fulfilment action from the worker side, per owner decision).
  */
 export async function listOrdersForWorker(): Promise<WorkerOrder[]> {
-  const { data: orders, error: ordersError } = await supabase
-    .from('orders')
-    .select('*')
-    .eq('status', 'active')
-    .order('order_date', { ascending: false });
-  if (ordersError) throw ordersError;
-  if (!orders || orders.length === 0) return [];
+  const orders = await readAll((from, to) =>
+    supabase
+      .from('orders')
+      .select('*')
+      .eq('status', 'active')
+      .order('order_date', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
+  if (orders.length === 0) return [];
 
   const orderIds = orders.map((o) => o.id);
-  const [itemsRes, productsRes] = await Promise.all([
-    supabase.from('order_items').select('*').in('order_id', orderIds),
+  const [items, productsRes] = await Promise.all([
+    readByIds(orderIds, (ids, from, to) =>
+      supabase.from('order_items').select('*').in('order_id', ids).order('id').range(from, to),
+    ),
     supabase.from('products').select('id, name, unit'),
   ]);
-  if (itemsRes.error) throw itemsRes.error;
   if (productsRes.error) throw productsRes.error;
 
   const productById = new Map((productsRes.data ?? []).map((p) => [p.id, p]));
   const itemsByOrderId = new Map<string, WorkerOrderItem[]>();
-  for (const item of itemsRes.data ?? []) {
+  for (const item of items) {
     const product = productById.get(item.product_id);
     const list = itemsByOrderId.get(item.order_id) ?? [];
     list.push({

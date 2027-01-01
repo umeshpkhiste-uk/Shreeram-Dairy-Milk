@@ -1,8 +1,7 @@
-import { shiftMonth, type Database, type PaymentMethod } from '@shreeram/shared';
+import { readAll, readByIds, shiftMonth, type Database, type PaymentMethod } from '@shreeram/shared';
 
 import type { MonthlyBillRow, PaymentRow } from './bills';
 import { contains } from './customers';
-import { inGroups } from './in-groups';
 import type { SupabaseServerClient } from './types';
 
 export type PaymentClaimRow = Database['public']['Tables']['payment_claims']['Row'];
@@ -63,11 +62,9 @@ export async function listPendingPaymentClaims(
   supabase: SupabaseServerClient,
   billId?: string,
 ): Promise<PaymentClaimRow[]> {
-  let query = supabase.from('payment_claims').select('*').eq('status', 'pending').order('created_at');
+  let query = supabase.from('payment_claims').select('*').eq('status', 'pending').order('created_at').order('id');
   if (billId) query = query.eq('bill_id', billId);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data ?? [];
+  return readAll((from, to) => query.range(from, to));
 }
 
 export async function submitPaymentClaim(
@@ -177,15 +174,9 @@ export async function listPaymentsForBillIds(
   supabase: SupabaseServerClient,
   billIds: string[],
 ): Promise<PaymentRow[]> {
-  const groups = await Promise.all(
-    inGroups(billIds).map((ids) =>
-      supabase.from('payments').select('*').in('bill_id', ids).is('voided_at', null),
-    ),
+  return readByIds(billIds, (ids, from, to) =>
+    supabase.from('payments').select('*').in('bill_id', ids).is('voided_at', null).order('id').range(from, to),
   );
-  return groups.flatMap(({ data, error }) => {
-    if (error) throw error;
-    return data ?? [];
-  });
 }
 
 /** Makes the UPI pay link on the customer's bill work for 1 more day; only once it has expired. */

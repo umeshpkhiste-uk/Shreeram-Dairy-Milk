@@ -1,4 +1,4 @@
-import type { Database } from '@shreeram/shared';
+import { readAll, type Database } from '@shreeram/shared';
 
 import type { SupabaseServerClient } from './types';
 
@@ -9,9 +9,9 @@ export async function listDeliveriesForDate(
   supabase: SupabaseServerClient,
   date: string,
 ): Promise<DeliveryRow[]> {
-  const { data, error } = await supabase.from('deliveries').select('*').eq('delivery_date', date);
-  if (error) throw error;
-  return data ?? [];
+  return readAll((from, to) =>
+    supabase.from('deliveries').select('*').eq('delivery_date', date).order('id').range(from, to),
+  );
 }
 
 /**
@@ -80,11 +80,9 @@ export async function listAlternateDays(
   supabase: SupabaseServerClient,
   customerId?: string,
 ): Promise<AlternateDaysRow[]> {
-  let query = supabase.from('alternate_days').select('*').order('first_day');
+  let query = supabase.from('alternate_days').select('*').order('first_day').order('id');
   if (customerId) query = query.eq('customer_id', customerId);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data ?? [];
+  return readAll((from, to) => query.range(from, to));
 }
 
 /** Admin-only: the items are delivered on `from` and every second day after it, until `to` or until stopped. */
@@ -131,13 +129,14 @@ export async function listDeliveredProducts(
   to: string,
   customerId?: string,
 ): Promise<DeliveredProduct[]> {
-  const { data, error } = await supabase.rpc('delivered_products', {
-    p_from: from,
-    p_to: to,
-    p_customer_id: customerId,
-  });
-  if (error) throw error;
-  return data ?? [];
+  return readAll((first, last) =>
+    supabase
+      .rpc('delivered_products', { p_from: from, p_to: to, p_customer_id: customerId })
+      .order('delivery_date')
+      .order('customer_id')
+      .order('milk_type_id')
+      .range(first, last),
+  );
 }
 
 export type DeliveryEventRow = Database['public']['Tables']['delivery_events']['Row'];
