@@ -26,7 +26,7 @@ import { listLocalDeliveriesForDate } from '@/lib/db/deliveries-repo';
 import { listUnsentOutboxItems, retryFailedOutboxItem } from '@/lib/db/outbox-repo';
 import { useLive } from '@/lib/db/use-live';
 import { useIsOnline } from '@/lib/sync/connectivity';
-import { runSync, useSyncStatus } from '@/lib/sync/sync-engine';
+import { runSync, syncNow, useSyncStatus } from '@/lib/sync/sync-engine';
 import { summarizeRoute, todayRoute } from '@/lib/sync/today-summary';
 import { useToday, useTodayCounts } from '@/lib/use-today';
 
@@ -89,7 +89,7 @@ export default function SyncStatusPage() {
         />
         {status.lastError ? <Row label="Last error" value={status.lastError} /> : null}
         <div className="flex justify-end">
-          <Button onClick={() => runSync()} disabled={!isOnline || status.phase === 'syncing'}>
+          <Button onClick={() => syncNow()} disabled={!isOnline || status.phase === 'syncing'}>
             {status.phase === 'syncing' ? 'Syncing…' : 'Sync now'}
           </Button>
         </div>

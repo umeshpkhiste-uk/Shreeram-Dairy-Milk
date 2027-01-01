@@ -8,7 +8,7 @@ import { db, setProfile, type Profile } from '@/lib/db/db';
 import { recordDelivery } from '@/lib/db/deliveries-repo';
 import { supabase } from '@/lib/supabase/client';
 
-import { getEngineState, runSync, syncIfStale } from './sync-engine';
+import { getEngineState, runSync, syncIfStale, syncNow } from './sync-engine';
 
 jest.mock('@/lib/supabase/client', () => ({ supabase: { auth: { getSession: jest.fn() } } }));
 jest.mock('@/lib/api/deliveries', () => ({
@@ -146,7 +146,7 @@ describe('runSync', () => {
     });
     getSession.mockResolvedValue({ data: { session: null }, error });
     await runSync();
-    expect(getEngineState()).toEqual({ phase: 'idle', lastError: 'Failed to fetch' });
+    expect(getEngineState()).toEqual({ phase: 'idle', lastError: 'No internet connection.' });
   });
 
   it("never uploads another worker's queue", async () => {
@@ -252,6 +252,19 @@ describe('runSync', () => {
     expect(item).toMatchObject({ status: 'pending', attempt_count: 1 });
     expect(item.next_attempt_at > new Date().toISOString()).toBe(true);
     expect(await only()).toMatchObject({ sync_status: 'pending' });
+  });
+
+  it('a tap on Sync now sends what is waiting at once, without its retry delay', async () => {
+    submit.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await mark('completed');
+    await runSync();
+    expect(await outbox()).toMatchObject([{ status: 'pending', last_error: 'No internet connection.' }]);
+    await runSync();
+    expect(submit).toHaveBeenCalledTimes(1);
+
+    await syncNow();
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect((await only()).sync_status).toBe('synced');
   });
 
   it('never sends a correction ahead of a creation that is still waiting', async () => {

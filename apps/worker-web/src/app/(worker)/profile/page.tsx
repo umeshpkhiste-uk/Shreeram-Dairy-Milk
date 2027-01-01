@@ -8,6 +8,7 @@ import { clearAllLocalData } from '@/lib/db/clear-local-data';
 import { getProfile } from '@/lib/db/db';
 import { countFailedOutboxItems, countPendingOutboxItems } from '@/lib/db/outbox-repo';
 import { useLive } from '@/lib/db/use-live';
+import { errorMessage } from '@/lib/error-message';
 import { supabase } from '@/lib/supabase/client';
 import { SYNC_LOCK } from '@/lib/sync/sync-engine';
 import { useIsOnline } from '@/lib/sync/connectivity';
@@ -46,7 +47,7 @@ export default function ProfilePage() {
       // may be discarded until it has really ended.
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) {
-        setError(`Could not sign out: ${signOutError.message}`);
+        setError(`Could not sign out: ${errorMessage(signOutError)}`);
         return;
       }
       await clearAllLocalData();

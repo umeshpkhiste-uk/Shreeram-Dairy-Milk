@@ -54,6 +54,14 @@ export async function markOutboxFailed(eventId: string, error: string) {
   });
 }
 
+/** Ends the retry delay of everything still waiting; refused items keep theirs. */
+export async function makePendingOutboxItemsDue() {
+  await db.sync_outbox
+    .where('status')
+    .equals('pending')
+    .modify({ next_attempt_at: new Date().toISOString() });
+}
+
 /** Manual retry: move a failed item back to pending, due immediately. */
 export async function retryFailedOutboxItem(eventId: string) {
   await db.sync_outbox.update(eventId, {

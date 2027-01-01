@@ -44,6 +44,7 @@ import {
   removeUndoneSkips,
 } from '@/lib/db/deliveries-repo';
 import { useLive } from '@/lib/db/use-live';
+import { errorMessage } from '@/lib/error-message';
 import { summarizeHistory } from '@/lib/history-summary';
 import { buildMonthGrid } from '@/lib/month-grid';
 import { useIsOnline } from '@/lib/sync/connectivity';
@@ -107,7 +108,7 @@ function Calendar({ customerId, today }: { customerId: string; today: string }) 
         setError(null);
       },
       (err) => {
-        if (!cancelled) setError(err?.message ?? 'Failed to load delivery history');
+        if (!cancelled) setError(errorMessage(err));
       },
     );
     return () => {

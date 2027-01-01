@@ -12,6 +12,9 @@ export type WorkerOrderItem = {
 
 export type WorkerOrder = {
   order: OrderRow;
+  customerName: string;
+  /** Null for a walk-in order. */
+  address: string | null;
   items: WorkerOrderItem[];
 };
 
@@ -34,7 +37,9 @@ export async function listOrdersForWorker(): Promise<WorkerOrder[]> {
   if (orders.length === 0) return [];
 
   const orderIds = orders.map((o) => o.id);
-  const [items, productsRes] = await Promise.all([
+  const [customers, items, productsRes] = await Promise.all([
+    // Also customers of another worker's route, which this worker can't read otherwise.
+    readAll((from, to) => supabase.rpc('worker_order_customers').order('id').range(from, to)),
     readByIds(orderIds, (ids, from, to) =>
       supabase.from('order_items').select('*').in('order_id', ids).order('id').range(from, to),
     ),
@@ -42,6 +47,7 @@ export async function listOrdersForWorker(): Promise<WorkerOrder[]> {
   ]);
   if (productsRes.error) throw productsRes.error;
 
+  const customerById = new Map(customers.map((c) => [c.id, c]));
   const productById = new Map((productsRes.data ?? []).map((p) => [p.id, p]));
   const itemsByOrderId = new Map<string, WorkerOrderItem[]>();
   for (const item of items) {
@@ -55,5 +61,13 @@ export async function listOrdersForWorker(): Promise<WorkerOrder[]> {
     itemsByOrderId.set(item.order_id, list);
   }
 
-  return orders.map((order) => ({ order, items: itemsByOrderId.get(order.id) ?? [] }));
+  return orders.map((order) => {
+    const customer = order.customer_id ? customerById.get(order.customer_id) : undefined;
+    return {
+      order,
+      customerName: customer?.full_name ?? order.walk_in_customer_name ?? 'Unknown customer',
+      address: customer?.address ?? null,
+      items: itemsByOrderId.get(order.id) ?? [],
+    };
+  });
 }

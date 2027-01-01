@@ -5,8 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { Button, Card, EmptyState, ErrorText, LoadingState, Title } from '@/components/ui';
 import { listOrdersForWorker, type WorkerOrder } from '@/lib/api/orders';
-import { listCachedCustomers } from '@/lib/db/cache-repo';
-import { useLive } from '@/lib/db/use-live';
+import { errorMessage } from '@/lib/error-message';
 import { useIsOnline } from '@/lib/sync/connectivity';
 import { useSyncStatus } from '@/lib/sync/sync-engine';
 
@@ -19,7 +18,6 @@ export default function OrdersPage() {
   const isOnline = useIsOnline();
   // Every sync also reads the orders again, so a new one shows without a tap.
   const { lastSyncedAt } = useSyncStatus();
-  const customers = useLive(listCachedCustomers, []);
   const [orders, setOrders] = useState<WorkerOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -34,15 +32,13 @@ export default function OrdersPage() {
         setError(null);
       },
       (err) => {
-        if (!cancelled) setError(err?.message ?? 'Failed to load orders');
+        if (!cancelled) setError(errorMessage(err));
       },
     );
     return () => {
       cancelled = true;
     };
   }, [isOnline, attempt, lastSyncedAt]);
-
-  const customerNames = new Map(customers?.map((c) => [c.id, c.full_name]));
 
   return (
     <>
@@ -65,13 +61,10 @@ export default function OrdersPage() {
           description="One-time orders an admin assigns to you will appear here."
         />
       ) : (
-        orders.map(({ order, items }) => (
+        orders.map(({ order, customerName, address, items }) => (
           <Card key={order.id} className="flex flex-col gap-1">
-            <span className="text-lg font-semibold">
-              {(order.customer_id && customerNames.get(order.customer_id)) ||
-                order.walk_in_customer_name ||
-                'Unknown customer'}
-            </span>
+            <span className="text-lg font-semibold">{customerName}</span>
+            {address ? <span className="text-text-secondary">{address}</span> : null}
             <span className="text-text-secondary">
               {formatDate(order.order_date)}
             </span>

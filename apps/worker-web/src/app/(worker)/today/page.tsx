@@ -20,7 +20,7 @@ import {
 import { getCachedMilkTypes, listCachedCustomers } from '@/lib/db/cache-repo';
 import { listLocalDeliveriesForDate } from '@/lib/db/deliveries-repo';
 import { useLive } from '@/lib/db/use-live';
-import { runSync, useSyncStatus } from '@/lib/sync/sync-engine';
+import { syncNow, useSyncStatus } from '@/lib/sync/sync-engine';
 import { summarizeRoute, todayRoute } from '@/lib/sync/today-summary';
 import { useToday, useTodayCounts } from '@/lib/use-today';
 
@@ -79,7 +79,7 @@ export default function TodayRoutePage() {
         </div>
         <Button
           variant="info"
-          onClick={() => runSync()}
+          onClick={() => syncNow()}
           disabled={sync.phase === 'syncing' || sync.phase === 'offline'}
         >
           {sync.phase === 'syncing' ? 'Refreshing…' : 'Refresh'}

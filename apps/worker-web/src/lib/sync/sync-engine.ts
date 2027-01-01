@@ -26,6 +26,7 @@ import {
   countFailedOutboxItems,
   countPendingOutboxItems,
   listUnsentOutboxItems,
+  makePendingOutboxItemsDue,
   markOutboxConflict,
   markOutboxDone,
   markOutboxFailed,
@@ -33,6 +34,7 @@ import {
   rescheduleOutboxItem,
 } from '@/lib/db/outbox-repo';
 import { useLive } from '@/lib/db/use-live';
+import { errorMessage } from '@/lib/error-message';
 import { HISTORY_DAYS } from '@/lib/history-summary';
 import { supabase } from '@/lib/supabase/client';
 
@@ -88,10 +90,6 @@ function isPermanentError(error: unknown): boolean {
   );
 }
 
-function errorMessage(error: unknown): string {
-  return (error as { message?: string } | null)?.message ?? String(error);
-}
-
 export const SYNC_LOCK = 'worker-sync';
 let queued = false;
 
@@ -108,6 +106,12 @@ export async function runSync(): Promise<void> {
     queued = false;
     await syncOnce();
   });
+}
+
+/** For a tap, or when the signal returns: sends what is waiting without its retry delay (up to 15 minutes). */
+export async function syncNow(): Promise<void> {
+  await makePendingOutboxItemsDue();
+  await runSync();
 }
 
 async function syncOnce(): Promise<void> {
@@ -283,7 +287,7 @@ export function initSyncEngine() {
   setInterval(() => {
     if (document.visibilityState === 'visible' && navigator.onLine) syncIfStale(REFRESH_MS);
   }, 60_000);
-  window.addEventListener('online', () => runSync());
+  window.addEventListener('online', () => syncNow());
   window.addEventListener('offline', () => setState({ phase: 'offline' }));
 
   navigator.storage?.persist?.().then(

@@ -587,6 +587,10 @@ export interface Database {
           delivery_id: string | null;
         }[];
       };
+      worker_order_customers: {
+        Args: Record<string, never>;
+        Returns: { id: string; full_name: string; address: string }[];
+      };
       worker_counted_days: {
         Args: { p_from: string; p_to: string; p_customer_id?: string };
         Returns: { customer_id: string; milk_type_id: string; quantity_ml: number; days: string[] }[];
