@@ -82,12 +82,12 @@ export default function WorkerLayout({ children }: LayoutProps<'/'>) {
   const profile = useLive(getProfile, []);
 
   const allowed = !!profile && isActiveWorker(profile);
-  const deactivated = !!profile && !allowed;
-  const loginUrl = deactivated
-    ? '/login?error=not-authorized'
-    : profile === null || sync.phase === 'signedOut'
-      ? '/login'
-      : null;
+  const loginUrl =
+    profile && !allowed
+      ? '/login?error=not-authorized'
+      : profile === null || sync.phase === 'signedOut'
+        ? '/login'
+        : null;
 
   useEffect(() => {
     if (allowed) initSyncEngine();
@@ -95,13 +95,14 @@ export default function WorkerLayout({ children }: LayoutProps<'/'>) {
 
   useEffect(() => {
     if (!loginUrl) return;
-    const leave = () => {
-      if (isOnline) window.location.replace(loginUrl);
-    };
+    // Also when only the sign-in ended: the phone can no longer learn of a deactivation.
     // A failed delete must not keep the worker here; it runs again on the next visit.
-    if (deactivated) clearCustomerData().catch(console.error).then(leave);
-    else leave();
-  }, [loginUrl, isOnline, deactivated]);
+    clearCustomerData()
+      .catch(console.error)
+      .then(() => {
+        if (isOnline) window.location.replace(loginUrl);
+      });
+  }, [loginUrl, isOnline]);
 
   if (!allowed) {
     return (

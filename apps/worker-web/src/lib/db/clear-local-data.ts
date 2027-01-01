@@ -14,8 +14,8 @@ export async function clearAllLocalData(): Promise<void> {
 }
 
 /**
- * For a deactivated worker: removes the customers and their deliveries. Marks not sent yet
- * stay (they hold ids, no names), so they can still go out if the worker is activated again.
+ * For a deactivated worker or an ended sign-in: removes the customers and their deliveries.
+ * Marks not sent yet stay (they hold ids, no names), so they can go out after the next sign-in.
  */
 export async function clearCustomerData(): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
