@@ -88,7 +88,8 @@ export function ListTable({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto border-y border-border">
+    // relative: keeps the hidden labels inside the scrolling area.
+    <div className="relative overflow-x-auto border-y border-border">
       <table className="w-full min-w-[56rem] table-fixed text-left text-sm">
         <colgroup>
           {columns.map((c) => (

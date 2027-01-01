@@ -31,6 +31,8 @@ export function FilterForm({ children, className }: { children: ReactNode; class
         apply(e.currentTarget);
       }}
       onChange={(e) => {
+        // A field without a name is not a filter, e.g. a worker's route in the list itself.
+        if (!(e.target as Element).getAttribute('name')) return;
         const form = e.currentTarget;
         const typing = e.target instanceof HTMLInputElement && e.target.type !== 'date';
         window.clearTimeout(timer.current);
@@ -51,6 +53,7 @@ export function ClearFiltersButton({ keep = [] }: { keep?: string[] }) {
         const form = e.currentTarget.form;
         if (!form) return;
         for (const field of form.elements) {
+          if (!field.getAttribute('name')) continue;
           if (field instanceof HTMLSelectElement && !keep.includes(field.name)) field.selectedIndex = 0;
           if (field instanceof HTMLInputElement && field.type !== 'hidden' && !keep.includes(field.name)) field.value = '';
         }
