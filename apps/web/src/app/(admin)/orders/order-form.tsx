@@ -26,8 +26,8 @@ export type OrderCustomer = {
   lastOrder: { date: string; items: { productId: string; productName: string; quantity: number }[] } | null;
 };
 type Product = { id: string; name: string; unit: 'litre' | 'kg'; price_paise: number };
-/** Quantity in the base unit: ml or grams. */
-type Line = { productId: string; quantity: number };
+/** The quantity as typed, in L or Kg, so it can still be changed in the summary. */
+type Line = { productId: string; quantity: string };
 
 /** One-tap quantities in the base unit (ml or grams). */
 const QUICK_QUANTITIES = {
@@ -115,9 +115,11 @@ export function OrderForm({
   const picked = products.find((p) => p.id === pickedId);
   const selected = lines.flatMap((line) => {
     const product = products.find((p) => p.id === line.productId);
-    return product
-      ? [{ product, quantity: line.quantity, amountPaise: lineAmountPaise(product, line.quantity) }]
-      : [];
+    if (!product) return [];
+    const base = parseQuantityToBaseUnit(line.quantity);
+    return [
+      { product, typed: line.quantity, quantity: base, amountPaise: base === null ? 0 : lineAmountPaise(product, base) },
+    ];
   });
   const pickedQuantity = parseQuantityToBaseUnit(quantity);
   const totalPaise = selected.reduce((sum, l) => sum + l.amountPaise, 0);
@@ -132,7 +134,7 @@ export function OrderForm({
       setItemError(`Enter a valid quantity for ${picked.name} (e.g. 1 or 0.5).`);
       return false;
     }
-    setLines([...lines, { productId: picked.id, quantity: pickedQuantity }]);
+    setLines([...lines, { productId: picked.id, quantity: String(pickedQuantity / 1000) }]);
     setPickedId('');
     setQuantity('');
     setItemError(null);
@@ -144,13 +146,15 @@ export function OrderForm({
     // An item picked but not yet added is part of the order too.
     const halfEntered = pickedId !== '' || quantity.trim() !== '';
     if ((halfEntered || selected.length === 0) && !addPicked()) return;
+    // The summary says which quantity needs fixing.
+    if (selected.some((l) => l.quantity === null)) return;
     confirmDialog.current?.showModal();
   }
 
   function placeOrder() {
     if (!formRef.current) return;
     const data = new FormData(formRef.current);
-    for (const l of selected) data.set(`quantity_${l.product.id}`, String(l.quantity / 1000));
+    for (const l of selected) data.set(`quantity_${l.product.id}`, l.typed);
     startTransition(() => submitOrder(data));
   }
 
@@ -203,7 +207,7 @@ export function OrderForm({
                         // Anything already added stays.
                         setLines([
                           ...lines.filter((l) => !repeatable.some((i) => i.productId === l.productId)),
-                          ...repeatable.map(({ productId, quantity: qty }) => ({ productId, quantity: qty })),
+                          ...repeatable.map(({ productId, quantity: qty }) => ({ productId, quantity: String(qty / 1000) })),
                         ]);
                         setPickedId('');
                         setQuantity('');
@@ -335,6 +339,14 @@ export function OrderForm({
                   ))}
                 </div>
               ) : null}
+              <div className="flex flex-col gap-1 text-sm font-medium text-text">
+                Amount
+                <output className="w-32 rounded-md border border-border bg-surface-muted px-3 py-2 tabular-nums">
+                  {picked && pickedQuantity !== null
+                    ? formatPaiseAsRupees(lineAmountPaise(picked, pickedQuantity))
+                    : '—'}
+                </output>
+              </div>
               <InfoButton type="button" onClick={addPicked} className="ml-auto">
                 Add item
               </InfoButton>
@@ -375,13 +387,34 @@ export function OrderForm({
             </p>
           ) : (
             <ul className="divide-y divide-border border-y border-border text-sm">
-              {selected.map(({ product, quantity: qty, amountPaise }) => (
+              {selected.map(({ product, typed, quantity: qty, amountPaise }) => (
                 <li key={product.id} className="flex items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-text">{product.name}</p>
-                    <p className="text-text-secondary tabular-nums">
-                      {qty / 1000} {unitLabel(product.unit)} × {formatPaiseAsRupees(product.price_paise)}
-                    </p>
+                    <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-text-secondary tabular-nums">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={`Quantity of ${product.name} in ${unitLabel(product.unit)}`}
+                        aria-invalid={qty === null}
+                        value={typed}
+                        onChange={(e) =>
+                          setLines(
+                            lines.map((l) => (l.productId === product.id ? { ...l, quantity: e.target.value } : l)),
+                          )
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.preventDefault();
+                        }}
+                        className="w-14 rounded-md border border-border bg-surface px-2 py-1 text-right text-text outline-none focus:border-primary aria-invalid:border-danger"
+                      />
+                      {unitLabel(product.unit)} × {formatPaiseAsRupees(product.price_paise)}
+                    </div>
+                    {qty === null ? (
+                      <p role="alert" className="mt-1 text-danger">
+                        Enter a quantity, e.g. 1 or 0.5
+                      </p>
+                    ) : null}
                   </div>
                   <span className="font-medium text-text tabular-nums">{formatPaiseAsRupees(amountPaise)}</span>
                   <button
@@ -426,10 +459,10 @@ export function OrderForm({
             Worker: {workerName}
           </p>
           <ul className="divide-y divide-border border-y border-border">
-            {selected.map(({ product, quantity: qty, amountPaise }) => (
+            {selected.map(({ product, typed, amountPaise }) => (
               <li key={product.id} className="flex justify-between gap-4 py-2">
                 <span>
-                  {product.name} · {qty / 1000} {unitLabel(product.unit)}
+                  {product.name} · {typed} {unitLabel(product.unit)}
                 </span>
                 <span>{formatPaiseAsRupees(amountPaise)}</span>
               </li>
