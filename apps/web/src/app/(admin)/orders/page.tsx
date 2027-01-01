@@ -1,6 +1,4 @@
-import Link from 'next/link';
-
-import { buttonClass, EmptyState, PageHeader } from '@/components/ui';
+import { EmptyState, PageHeader } from '@/components/ui';
 import { listCustomers } from '@/lib/data/customers';
 import { listRecentOrders } from '@/lib/data/orders';
 import { listActiveProducts } from '@/lib/data/products';
@@ -30,11 +28,6 @@ export default async function OrdersPage({ searchParams }: PageProps) {
         back
         title="New Order"
         description="One-time items such as paneer, ghee and dahi. They are not added to the monthly bill; the worker sees them as a delivery reminder."
-        actions={
-          <Link href="/orders/walk-in" className={buttonClass('secondary')}>
-            Walk-in orders
-          </Link>
-        }
       />
 
       {customers.length === 0 ? (

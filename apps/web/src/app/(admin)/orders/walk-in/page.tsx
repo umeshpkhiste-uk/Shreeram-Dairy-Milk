@@ -71,7 +71,7 @@ export default async function WalkInOrdersPage({ searchParams }: { searchParams:
     <div>
       <PageHeader
         back="/orders"
-        title="Walk-in orders"
+        title="Walk-in Orders"
         description="Orders for names that are not in your customer list. Open one to take payment, change or cancel it."
       />
 

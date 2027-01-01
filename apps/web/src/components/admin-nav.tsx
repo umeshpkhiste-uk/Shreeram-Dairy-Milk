@@ -41,6 +41,12 @@ export const ICONS: Record<string, ReactNode> = {
       <line x1="8" y1="12" x2="16" y2="12" />
     </Icon>
   ),
+  'Walk-in Orders': (
+    <Icon>
+      <path d="M5 8h14l1 13H4L5 8z" />
+      <path d="M9 11V6a3 3 0 0 1 6 0v5" />
+    </Icon>
+  ),
   Customers: (
     <Icon>
       <circle cx="9" cy="8" r="3" />
@@ -108,6 +114,7 @@ const SECTIONS: { heading?: string; links: NavLink[] }[] = [
     links: [
       { href: '/', label: 'Dashboard' },
       { href: '/orders', label: 'New Order' },
+      { href: '/orders/walk-in', label: 'Walk-in Orders' },
       { href: '/customers', label: 'Customers' },
       { href: '/workers', label: 'Workers & Routes' },
       { href: '/deliveries', label: 'Deliveries' },
@@ -160,6 +167,10 @@ export function AdminNav({
   onExpand: () => void;
 }) {
   const pathname = usePathname();
+  // The longest match, so a page inside another's path lights up only its own link.
+  const activeHref = SECTIONS.flatMap((s) => s.links.map((l) => l.href))
+    .filter((href) => (href === '/' ? pathname === '/' : pathname.startsWith(href)))
+    .sort((a, b) => b.length - a.length)[0];
   const [search, setSearch] = useState('');
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
 
@@ -234,7 +245,7 @@ export function AdminNav({
               <p className="px-3 pb-1 text-xs font-medium text-text-secondary">{section.heading}</p>
             ) : null}
             {section.links.map((link) => {
-              const active = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href);
+              const active = link.href === activeHref;
               const count = (link.count && counts?.[link.count]) || 0;
               const tone = active
                 ? 'bg-primary-muted text-primary'
