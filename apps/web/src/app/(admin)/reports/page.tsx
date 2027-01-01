@@ -97,7 +97,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
         ]}
       />
 
-      <FilterForm className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+      <FilterForm className="overflow-clip rounded-lg border border-border bg-surface shadow-sm">
         <input type="hidden" name="month" value={month} />
         <input type="hidden" name="sort" value={params.sort ?? ''} />
 

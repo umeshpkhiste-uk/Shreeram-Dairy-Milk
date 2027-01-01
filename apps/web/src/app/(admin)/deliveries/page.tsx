@@ -139,7 +139,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
         </Card>
       ) : null}
 
-      <FilterForm key={date} className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+      <FilterForm key={date} className="overflow-clip rounded-lg border border-border bg-surface shadow-sm">
         <input type="hidden" name="sort" value={params.sort ?? ''} />
 
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2">

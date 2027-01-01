@@ -238,7 +238,7 @@ export function AdminShell({
             </dialog>
           </div>
         </aside>
-        <main className="min-w-0 flex-1 overflow-y-auto bg-surface-muted px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-10">
+        <main className="relative min-w-0 flex-1 overflow-x-clip bg-surface-muted px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-10">
           {children}
         </main>
       </div>

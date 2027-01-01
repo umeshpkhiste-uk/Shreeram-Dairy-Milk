@@ -25,6 +25,7 @@ import {
 } from '@shreeram/shared';
 
 import { BackButton } from '@/components/back-button';
+import { PageTop } from '@/components/page-top';
 import { ActionForm } from '@/components/action-form';
 import { Fold } from '@/components/fold';
 import {
@@ -190,18 +191,20 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      <header className="flex flex-wrap items-start gap-3 md:gap-4">
+      <PageTop className="flex flex-wrap items-start gap-4 md:-mb-3">
+        <div className="page-title flex min-w-0 flex-1 items-start gap-3 md:gap-4">
         <BackButton fallbackHref="/deliveries" />
-        <div className="min-w-0 flex-1 max-md:basis-[calc(100%-4rem)]">
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl md:text-2xl font-semibold text-text">{customer.full_name}</h1>
           <p className="mt-1 text-sm text-text-secondary">
             {customer.address} · {customer.mobile_number}
           </p>
         </div>
+        </div>
         <Link href={`/customers/${customerId}`} className={`max-md:ml-auto ${buttonClass('info')}`}>
           Open customer
         </Link>
-      </header>
+      </PageTop>
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <Card>

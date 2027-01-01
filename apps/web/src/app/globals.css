@@ -243,3 +243,40 @@ input[type="date"] {
     font-size: 0.875rem;
   }
 }
+
+/*
+ * Page top: stays below the site's own top bar (65px, 3.5rem on a phone) while
+ * the page scrolls. The negative margins reach over the page's padding, so
+ * nothing shows beside or above it.
+ */
+@media screen and (width >= 48rem) {
+  html {
+    scroll-padding-top: calc(65px + var(--page-top-height, 0px));
+  }
+  .page-top {
+    position: sticky;
+    top: 65px;
+    z-index: 6;
+    margin-inline: -2.5rem;
+    margin-top: -1.25rem;
+    padding: 1.25rem 2.5rem 0.75rem;
+    background: var(--color-surface-muted);
+  }
+}
+@media screen and (width < 48rem) {
+  html {
+    scroll-padding-top: 8rem;
+  }
+  /* Only the title stays; the buttons under it scroll away, as a phone has little room. */
+  .page-top {
+    display: contents;
+  }
+  .page-title {
+    position: sticky;
+    top: 3.5rem;
+    z-index: 6;
+    margin: -1rem -1rem 0;
+    padding: 0.75rem 1rem;
+    background: var(--color-surface-muted);
+  }
+}

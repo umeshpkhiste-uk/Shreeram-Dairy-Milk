@@ -1,4 +1,3 @@
-import { BackButton } from '@/components/back-button';
 import { Card, PageHeader } from '@/components/ui';
 import { listCustomerAreas } from '@/lib/data/customers';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
@@ -18,10 +17,7 @@ export default async function NewCustomerPage() {
 
   return (
     <div>
-      <div className="flex items-start gap-3 max-md:mb-4 max-md:items-center md:gap-4 max-md:[&>div]:mb-0">
-        <BackButton fallbackHref="/customers" />
-        <PageHeader title="Add customer" />
-      </div>
+      <PageHeader back="/customers" title="Add customer" />
       <Card>
         <CustomerForm
           milkTypes={milkTypes}

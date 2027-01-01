@@ -99,7 +99,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
         ]}
       />
 
-      <FilterForm className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+      <FilterForm className="overflow-clip rounded-lg border border-border bg-surface shadow-sm">
         <input type="hidden" name="month" value={month ?? 'all'} />
         <input type="hidden" name="sort" value={params.sort ?? ''} />
 

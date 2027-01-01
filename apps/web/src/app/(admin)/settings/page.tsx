@@ -16,7 +16,7 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <div className="flex flex-col gap-4 max-md:[&>:first-child]:mb-0 md:gap-6">
+    <div className="flex flex-col gap-4 md:gap-6">
       <PageHeader back title="Settings" />
 
       <Card>

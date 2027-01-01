@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { StatusTone } from '@shreeram/shared';
 
 import { BackButton } from './back-button';
+import { PageTop } from './page-top';
 
 /** Small, shared presentational primitives — kept deliberately minimal (see docs/web-admin.md). */
 
@@ -28,20 +29,25 @@ export function PageHeader({
   title: string;
   description?: string;
   actions?: ReactNode;
-  /** Shows the Back button. */
-  back?: boolean;
+  /** Shows the Back button; a path is where it goes when there is no page before this one. */
+  back?: boolean | string;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3 md:mb-6 md:gap-4">
-      <div className="flex items-start gap-3 md:gap-4">
-        {back ? <BackButton /> : null}
+    <PageTop className="flex flex-wrap items-start justify-between gap-4 md:mb-3">
+      <div className="page-title flex items-start gap-3 md:gap-4">
+        {back ? <BackButton fallbackHref={back === true ? undefined : back} /> : null}
         <div className="max-md:self-center">
           <h1 className="text-xl md:text-2xl font-semibold text-text">{title}</h1>
-          {description ? <p className="mt-1 text-sm text-text-secondary">{description}</p> : null}
+          {description ? <p className="mt-1 text-sm text-text-secondary max-md:hidden">{description}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex flex-wrap gap-2 max-md:ml-auto max-md:justify-end">{actions}</div> : null}
-    </div>
+      {description || actions ? (
+        <div className="flex flex-wrap items-center gap-2 max-md:mb-4 max-md:justify-end">
+          {description ? <p className="mr-auto text-sm text-text-secondary md:hidden">{description}</p> : null}
+          {actions}
+        </div>
+      ) : null}
+    </PageTop>
   );
 }
 

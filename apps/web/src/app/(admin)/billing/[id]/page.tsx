@@ -18,6 +18,7 @@ import {
 } from '@shreeram/shared';
 
 import { BackButton } from '@/components/back-button';
+import { PageTop } from '@/components/page-top';
 import { ActionForm } from '@/components/action-form';
 import { Fold } from '@/components/fold';
 import { Badge, buttonClass, Card, DangerButton, PrimaryButton } from '@/components/ui';
@@ -86,7 +87,8 @@ export default async function BillDetailPage({ params }: PageProps) {
   return (
     <div className="flex flex-col gap-4 md:gap-6">
       {/* Equal side columns keep the customer name centered on the page; on a phone the buttons go below it. */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 md:grid-cols-[1fr_auto_1fr] md:gap-4">
+      <PageTop className="grid grid-cols-[1fr_auto_1fr] items-start gap-4 md:-mb-3 md:max-lg:static!">
+        <div className="page-title flex gap-3 md:contents">
         <div>
           <BackButton />
         </div>
@@ -97,7 +99,8 @@ export default async function BillDetailPage({ params }: PageProps) {
             {formatBillPeriod(bill.billing_month, document.bill.billedThrough)}
           </p>
         </div>
-        <div className="flex gap-2 max-md:col-span-full max-md:flex-wrap max-md:items-center max-md:justify-end md:flex-col md:items-end">
+        </div>
+        <div className="flex gap-2 max-md:flex-wrap max-md:items-center max-md:justify-end md:flex-col md:items-end">
           {/* Paid is said by the "Bill paid" button, or not needed while the bill is regenerated. */}
           {bill.status !== 'finalized' && bill.status !== 'paid' ? (
             <Badge label={BILL_STATUS_LABEL[bill.status]} tone={BILL_STATUS_TONE[bill.status]} />
@@ -105,7 +108,7 @@ export default async function BillDetailPage({ params }: PageProps) {
           {!isVoided ? <GenerateBillButton billId={id} paid={isPaid} /> : null}
           {canPay ? <NewPaymentLinkButton billId={id} expired={linkExpired} /> : null}
         </div>
-      </div>
+      </PageTop>
 
       {bill.flagged_for_review ? (
         <Card className="border-warning bg-warning-bg">

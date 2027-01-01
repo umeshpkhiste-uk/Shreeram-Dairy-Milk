@@ -2,7 +2,6 @@ import Link from 'next/link';
 
 import { formatDate, formatDateTime, formatQuantity, todayInBusinessTimezone } from '@shreeram/shared';
 
-import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
 import {
   FILTER_FIELD_CLASS,
@@ -13,7 +12,7 @@ import {
   TableFooter,
 } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
-import { Badge, buttonClass, Card, WarningButton } from '@/components/ui';
+import { Badge, buttonClass, Card, PageHeader, WarningButton } from '@/components/ui';
 import { listCustomers } from '@/lib/data/customers';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listReceivedRecords, listSyncFailures } from '@/lib/data/sync';
@@ -86,16 +85,11 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      <header className="flex items-start gap-3 md:gap-4">
-        <BackButton fallbackHref="/deliveries" />
-        <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-text">Worker sync</h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            What workers&rsquo; phones sent. A record that is still only on a phone shows here after
-            that phone syncs.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        back="/deliveries"
+        title="Worker sync"
+        description="What workers’ phones sent. A record that is still only on a phone shows here after that phone syncs."
+      />
 
       {failures.length > 0 ? (
         <Card className="border-danger">
@@ -156,7 +150,7 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
         </ul>
       </section>
 
-      <FilterForm className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+      <FilterForm className="overflow-clip rounded-lg border border-border bg-surface shadow-sm">
         <input type="hidden" name="sort" value={params.sort ?? ''} />
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2">
           <p className="text-sm text-text-secondary" aria-live="polite">

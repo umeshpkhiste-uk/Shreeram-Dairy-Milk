@@ -21,6 +21,7 @@ import {
 } from '@shreeram/shared';
 
 import { BackButton } from '@/components/back-button';
+import { PageTop } from '@/components/page-top';
 import { ActionForm } from '@/components/action-form';
 import { Fold } from '@/components/fold';
 import { Badge, buttonClass, Card, EmptyState, PrimaryButton, Table, WarningButton } from '@/components/ui';
@@ -121,7 +122,8 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      <header className="flex flex-wrap items-start gap-3 md:gap-4">
+      <PageTop className="flex flex-wrap items-start gap-4 md:-mb-3 md:max-lg:static!">
+        <div className="page-title flex min-w-0 flex-1 items-start gap-3 md:gap-4">
         <BackButton fallbackHref="/customers" />
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl md:text-2xl font-semibold text-text">
@@ -131,6 +133,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
           <p className="mt-1 text-sm text-text-secondary">
             {[customer.mobile_number, customer.locality].filter(Boolean).join(' · ')}
           </p>
+        </div>
         </div>
         <div className="flex flex-wrap gap-2 max-md:w-full max-md:justify-end">
           <a
@@ -154,7 +157,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
             )}
           </ActionForm>
         </div>
-      </header>
+      </PageTop>
 
       <nav aria-label="Customer" className="grid grid-cols-3 border-b border-border md:flex md:gap-1 md:overflow-x-auto">
         {tabs.map(([key, label]) => (

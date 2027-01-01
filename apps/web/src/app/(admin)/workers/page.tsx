@@ -23,7 +23,7 @@ import { WorkerActiveButton, WorkerRouteSelect } from './worker-row-actions';
 const WORKER_FILTERS = ['name', 'route', 'customers', 'phone', 'status'] as const;
 const ROUTE_FILTERS = ['routeName', 'about', 'routeWorker'] as const;
 
-const LIST_CLASS = 'overflow-hidden rounded-lg border border-border bg-surface shadow-sm';
+const LIST_CLASS = 'overflow-clip rounded-lg border border-border bg-surface shadow-sm';
 
 type Params = Partial<Record<(typeof WORKER_FILTERS)[number] | (typeof ROUTE_FILTERS)[number], string>>;
 type PageProps = { searchParams: Promise<Params> };
@@ -64,23 +64,23 @@ export default async function WorkersPage({ searchParams }: PageProps) {
   const withoutWorker = customers.filter((c) => !c.assigned_worker_id).length;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div>
       <LiveRefresh />
+      <PageHeader
+        back
+        title="Workers & Routes"
+        description={`${active.length} active workers · ${active.filter((w) => isSynced(w.id)).length} of ${active.length} phones synced`}
+        actions={
+          <DialogButton label="Add worker" title="Add a worker">
+            <p className="mb-4 text-sm text-text-secondary">
+              The worker signs in to the worker app with this email and password.
+            </p>
+            <NewWorkerForm routes={routes} action={createWorkerAction} />
+          </DialogButton>
+        }
+      />
+      <div className="flex flex-col gap-8">
       <section>
-        <PageHeader
-          back
-          title="Workers & Routes"
-          description={`${active.length} active workers · ${active.filter((w) => isSynced(w.id)).length} of ${active.length} phones synced`}
-          actions={
-            <DialogButton label="Add worker" title="Add a worker">
-              <p className="mb-4 text-sm text-text-secondary">
-                The worker signs in to the worker app with this email and password.
-              </p>
-              <NewWorkerForm routes={routes} action={createWorkerAction} />
-            </DialogButton>
-          }
-        />
-
         {withoutWorker > 0 ? (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning-bg px-4 py-3">
             <p className="text-sm text-text">
@@ -303,6 +303,7 @@ export default async function WorkersPage({ searchParams }: PageProps) {
           </FilterForm>
         )}
       </section>
+      </div>
     </div>
   );
 }

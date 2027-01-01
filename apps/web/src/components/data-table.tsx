@@ -93,14 +93,16 @@ export function ListTable({
 }) {
   return (
     // relative: keeps the hidden labels inside the scrolling area.
-    <div className="relative overflow-x-auto border-y border-border">
+    <div className="@container">
+    <div className="relative overflow-x-auto border-y border-border @min-[56rem]:overflow-visible">
       <table className="list-table w-full min-w-[56rem] table-fixed text-left text-sm">
         <colgroup>
           {columns.map((c) => (
             <col key={c.label} style={{ width: `${c.width}%` }} />
           ))}
         </colgroup>
-        <thead className="bg-surface-muted text-text-secondary">
+        {/* Where the whole table fits, its headings stay in view below the page top. */}
+        <thead className="bg-surface-muted text-text-secondary @min-[56rem]:sticky @min-[56rem]:top-[calc(64px+var(--page-top-height,0px))] @min-[56rem]:z-5 @min-[56rem]:shadow-[0_1px_0_var(--color-border)]">
           <tr className="text-xs font-medium uppercase">
             {columns.map((c) =>
               c.sortBy ? (
@@ -133,6 +135,7 @@ export function ListTable({
           )}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }
