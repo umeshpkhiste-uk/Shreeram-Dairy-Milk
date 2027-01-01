@@ -6,8 +6,11 @@ import { BackButton } from '@/components/back-button';
 import { PrintButton } from '@/components/print-button';
 import { getBusinessSettings } from '@/lib/data/business-settings';
 import { getOrder } from '@/lib/data/orders';
+import { listActiveProducts } from '@/lib/data/products';
+import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
+import { OrderActions } from '../../order-actions';
 
 type PageProps = { params: Promise<{ orderId: string }> };
 
@@ -20,7 +23,12 @@ export default async function OrderPrintPage({ params }: PageProps) {
   const { orderId } = await params;
   const supabase = await createClient();
 
-  const [order, business] = await Promise.all([getOrder(supabase, orderId), getBusinessSettings(supabase)]);
+  const [order, business, products, workers] = await Promise.all([
+    getOrder(supabase, orderId),
+    getBusinessSettings(supabase),
+    listActiveProducts(supabase),
+    listWorkers(supabase),
+  ]);
   if (!order) notFound();
 
   const data: OrderReceiptPdfData = {
@@ -58,6 +66,25 @@ export default async function OrderPrintPage({ params }: PageProps) {
         // this admin's own session can already read — not user-supplied markup.
         dangerouslySetInnerHTML={{ __html: renderOrderReceiptBodyHtml(data) }}
       />
+      <div className="no-print">
+        {order.order.status === 'cancelled' ? (
+          <p className="mt-4 text-right font-medium text-danger">This order is cancelled.</p>
+        ) : (
+          <OrderActions
+            orderId={orderId}
+            paymentStatus={order.order.payment_status}
+            paymentMethod={order.order.payment_method}
+            products={[
+              ...products,
+              ...order.items
+                .filter((i) => !products.some((p) => p.id === i.productId))
+                .map((i) => ({ id: i.productId, name: i.productName, unit: i.unit })),
+            ]}
+            workers={workers.filter((w) => w.isActive).map((w) => ({ id: w.id, label: w.fullName }))}
+            currentQuantitiesBaseUnit={Object.fromEntries(order.items.map((i) => [i.productId, i.quantity]))}
+          />
+        )}
+      </div>
     </div>
   );
 }

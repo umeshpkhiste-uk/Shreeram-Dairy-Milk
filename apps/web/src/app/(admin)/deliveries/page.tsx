@@ -13,6 +13,7 @@ import {
   ListTable,
   matches,
   pageOf,
+  QuantityOptions,
   readTableState,
   TableFooter,
 } from '@/components/data-table';
@@ -20,13 +21,16 @@ import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { Fold } from '@/components/fold';
 import { RowToggle } from '@/components/row-toggle';
 import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
-import { DAY_STATUSES, listDayReport, quantityByProduct } from '@/lib/data/day-report';
+import { DAY_STATUSES, listDayReport, quantityByProduct, type DayReportRow } from '@/lib/data/day-report';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listRoutes, listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
-const FILTERS = ['name', 'area', 'product', 'workerId', 'routeId', 'status', 'note'] as const;
+const FILTERS = ['name', 'area', 'product', 'quantity', 'workerId', 'routeId', 'status', 'note'] as const;
 const SORT_KEYS = { name: true, area: true };
+
+/** What the list shows: the plan until the day counts, then what was delivered. */
+const shownQuantity = (r: DayReportRow) => (r.status === 'planned' ? r.quantity : r.deliveredQuantity);
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'date' | 'sort' | 'per' | 'page', string>>;
 type PageProps = { searchParams: Promise<Params> };
@@ -54,6 +58,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
       (matches(r.customer.full_name, params.name) || matches(r.customer.mobile_number, params.name)) &&
       (!params.area || r.customer.locality === params.area) &&
       (!params.product || r.milkTypeId === params.product) &&
+      (!params.quantity || shownQuantity(r) === Number(params.quantity)) &&
       (!params.workerId || (params.workerId === 'none' ? !r.workerId : r.workerId === params.workerId)) &&
       (!params.routeId ||
         (r.customer.route_id ?? workerById.get(r.workerId ?? '')?.route?.id) === params.routeId) &&
@@ -201,7 +206,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
             },
             {
               label: 'Product',
-              width: 17,
+              width: 16,
               filter: (
                 <select name="product" aria-label="Filter by product" defaultValue={params.product ?? ''} className={FILTER_FIELD_CLASS}>
                   <option value="">All</option>
@@ -213,7 +218,18 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
                 </select>
               ),
             },
-            { label: 'Quantity', width: 10 },
+            {
+              label: 'Quantity',
+              width: 11,
+              filter: (
+                <select name="quantity" aria-label="Filter by quantity" defaultValue={params.quantity ?? ''} className={FILTER_FIELD_CLASS}>
+                  <option value="">Any</option>
+                  <QuantityOptions
+                    items={allRows.map((r) => ({ quantity: shownQuantity(r), unit: productById.get(r.milkTypeId)?.unit }))}
+                  />
+                </select>
+              ),
+            },
             {
               label: 'Worker',
               width: 14,
@@ -268,7 +284,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
                 <td className="px-2 py-2.5 text-text-secondary max-md:order-4">{row.customer.locality ?? '—'}</td>
                 <td className="px-2 py-2.5 text-text-secondary max-md:order-2">{product?.name ?? 'Product'}</td>
                 <td className="px-2 py-2.5 text-text tabular-nums max-md:order-3 max-md:text-right">
-                  {formatQuantity(row.status === 'planned' ? row.quantity : row.deliveredQuantity, product?.unit)}
+                  {formatQuantity(shownQuantity(row), product?.unit)}
                   {row.status !== 'planned' ? null : <span className="block text-text-secondary max-md:hidden">planned</span>}
                 </td>
                 <td data-label="Worker" className="px-2 py-2.5 text-text-secondary">

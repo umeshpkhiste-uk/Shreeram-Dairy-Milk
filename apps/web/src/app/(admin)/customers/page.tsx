@@ -4,11 +4,12 @@ import {
   formatPaiseAsRupees,
   formatQuantity,
   liveCustomerGroups,
+  parseRupeesToPaise,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 import Link from 'next/link';
 
-import { FILTER_FIELD_CLASS, ListTable, pageOf, readTableState, TableFooter } from '@/components/data-table';
+import { FILTER_FIELD_CLASS, ListTable, pageOf, QuantityOptions, readTableState, TableFooter } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { RowToggle } from '@/components/row-toggle';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
@@ -17,6 +18,7 @@ import {
   customersAddedOn,
   listCustomerAreas,
   listCustomerPage,
+  listCustomerProducts,
   listCustomers,
   listCustomersByIds,
   type CustomerListFilters,
@@ -27,7 +29,7 @@ import type { SupabaseServerClient } from '@/lib/data/types';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
-const FILTERS = ['name', 'mobile', 'area', 'product', 'worker', 'due', 'status', 'show'] as const;
+const FILTERS = ['name', 'mobile', 'area', 'product', 'quantity', 'worker', 'due', 'dueFrom', 'status', 'show'] as const;
 
 /** The Dashboard's customer counts, as lists. */
 const GROUPS = ['double', 'off', 'starting', 'added'] as const;
@@ -38,12 +40,14 @@ type PageProps = { searchParams: Promise<Params> };
 export default async function CustomersPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const supabase = await createClient();
-  const [milkTypes, workers, areas] = await Promise.all([
+  const [milkTypes, workers, areas, products] = await Promise.all([
     listAllMilkTypes(supabase),
     listWorkers(supabase),
     listCustomerAreas(supabase),
+    listCustomerProducts(supabase),
   ]);
   const milkTypeById = new Map(milkTypes.map((m) => [m.id, m]));
+  const quantities = products.map((p) => ({ quantity: p.quantity, unit: milkTypeById.get(p.milkTypeId)?.unit }));
   const workerNameById = new Map(workers.map((w) => [w.id, w.fullName]));
 
   const filters: CustomerListFilters = {
@@ -52,8 +56,10 @@ export default async function CustomersPage({ searchParams }: PageProps) {
     area: params.area,
     // Only known ids reach the database, so a mistyped link shows everyone instead of failing.
     productId: milkTypeById.has(params.product ?? '') ? params.product : undefined,
+    quantity: /^\d{1,6}$/.test(params.quantity ?? '') ? Number(params.quantity) : undefined,
     workerId: params.worker === 'none' || workerNameById.has(params.worker ?? '') ? params.worker : undefined,
     due: params.due === 'yes' || params.due === 'no' ? params.due : undefined,
+    minDuePaise: parseRupeesToPaise(params.dueFrom ?? ''),
     status: params.status === 'inactive' || params.status === 'all' ? params.status : 'active',
   };
   const table = readTableState('/customers', params, CUSTOMER_SORT_COLUMNS, 'name');
@@ -148,14 +154,20 @@ export default async function CustomersPage({ searchParams }: PageProps) {
               label: 'Daily products',
               width: 19,
               filter: (
-                <select name="product" aria-label="Filter by daily product" defaultValue={filters.productId ?? ''} className={FILTER_FIELD_CLASS}>
-                  <option value="">All products</option>
-                  {milkTypes.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-col gap-1">
+                  <select name="product" aria-label="Filter by daily product" defaultValue={filters.productId ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">All products</option>
+                    {milkTypes.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select name="quantity" aria-label="Filter by quantity" defaultValue={params.quantity ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any quantity</option>
+                    <QuantityOptions items={quantities} />
+                  </select>
+                </div>
               ),
             },
             {
@@ -179,11 +191,14 @@ export default async function CustomersPage({ searchParams }: PageProps) {
               sortBy: 'due',
               descendingFirst: true,
               filter: (
-                <select name="due" aria-label="Filter by amount due" defaultValue={filters.due ?? ''} className={FILTER_FIELD_CLASS}>
-                  <option value="">Any</option>
-                  <option value="yes">Due</option>
-                  <option value="no">No dues</option>
-                </select>
+                <div className="flex flex-col gap-1">
+                  <select name="due" aria-label="Filter by amount due" defaultValue={filters.due ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any</option>
+                    <option value="yes">Due</option>
+                    <option value="no">No dues</option>
+                  </select>
+                  <input name="dueFrom" inputMode="decimal" aria-label="Filter by lowest amount due, in rupees" defaultValue={params.dueFrom} placeholder="From ₹" className={FILTER_FIELD_CLASS} />
+                </div>
               ),
             },
             {

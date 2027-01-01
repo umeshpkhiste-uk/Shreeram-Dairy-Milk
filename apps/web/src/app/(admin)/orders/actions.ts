@@ -43,7 +43,7 @@ function parseItemsFromFormData(
 export async function createOrderAction(
   _prevState: ActionState,
   formData: FormData,
-): Promise<ActionState> {
+): Promise<ActionState & { orderId?: string }> {
   const customerName = String(formData.get('customerName') ?? '').trim();
   const workerId = String(formData.get('workerId') ?? '');
   const orderDate = String(formData.get('orderDate') ?? '');
@@ -70,21 +70,22 @@ export async function createOrderAction(
   const customerId = matchedCustomer?.id ?? null;
   const walkInCustomerName = matchedCustomer ? null : customerName;
 
+  let orderId: string;
   try {
-    await createOrder(supabase, {
+    ({ id: orderId } = await createOrder(supabase, {
       customerId: customerId || null,
       walkInCustomerName: walkInCustomerName || null,
       workerId,
       orderDate,
       notes: notes || null,
       items,
-    });
+    }));
   } catch (err) {
     return { error: errorMessage(err, 'Failed to place the order.') };
   }
 
-  revalidatePath('/orders');
-  return { error: null };
+  revalidatePath('/', 'layout');
+  return { error: null, orderId };
 }
 
 export async function updateOrderItemsAction(
@@ -110,7 +111,7 @@ export async function updateOrderItemsAction(
   } catch (err) {
     return { error: errorMessage(err, 'Failed to update the order.') };
   }
-  revalidatePath('/orders');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -121,7 +122,7 @@ export async function cancelOrderAction(orderId: string): Promise<ActionState> {
   } catch (err) {
     return { error: errorMessage(err, 'Failed to cancel the order.') };
   }
-  revalidatePath('/orders');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -138,7 +139,7 @@ export async function changeWorkerAction(
   } catch (err) {
     return { error: errorMessage(err, 'Failed to change the worker.') };
   }
-  revalidatePath('/orders');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -155,7 +156,7 @@ export async function rescheduleOrderAction(
   } catch (err) {
     return { error: errorMessage(err, 'Failed to reschedule the order.') };
   }
-  revalidatePath('/orders');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -169,7 +170,7 @@ export async function setOrderPaymentMethodAction(
   } catch (err) {
     return { error: errorMessage(err, 'Failed to save the payment method.') };
   }
-  revalidatePath('/orders');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 
@@ -183,7 +184,7 @@ export async function markOrderPaidAction(
   } catch (err) {
     return { error: errorMessage(err, 'Failed to mark the order as paid.') };
   }
-  revalidatePath('/orders');
+  revalidatePath('/', 'layout');
   return { error: null };
 }
 

@@ -8,6 +8,7 @@ import {
   ListTable,
   matches,
   pageOf,
+  QuantityOptions,
   readTableState,
   TableFooter,
 } from '@/components/data-table';
@@ -33,7 +34,7 @@ function dateInIndia(iso: string): string {
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
-const FILTERS = ['name', 'product', 'status', 'workerId', 'kind'] as const;
+const FILTERS = ['date', 'name', 'product', 'status', 'quantity', 'workerId', 'kind', 'received'] as const;
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'sort' | 'per' | 'page', string>>;
 
@@ -69,6 +70,9 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
       (r) =>
         matches(customerName.get(r.customer_id) ?? null, params.name) &&
         (!params.product || r.payload.milk_type_id === params.product) &&
+        (!params.date || r.payload.delivery_date === params.date) &&
+        (!params.received || dateInIndia(r.server_received_at) === params.received) &&
+        (!params.quantity || Number(r.payload.delivered_quantity_ml) === Number(params.quantity)) &&
         (!params.status || r.payload.status === params.status) &&
         (!params.workerId || r.worker_id === params.workerId) &&
         (!params.kind || kindOf(r) === params.kind),
@@ -81,6 +85,7 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
           ? String(r.payload.delivery_date)
           : r.server_received_at,
   );
+  const today = todayInBusinessTimezone();
   const filtered = FILTERS.some((f) => params[f]);
 
   return (
@@ -132,13 +137,13 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {workers.map((w) => {
             const last = lastReceived.get(w.id);
-            const today = last && dateInIndia(last) === todayInBusinessTimezone();
+            const syncedToday = last && dateInIndia(last) === today;
             return (
               <li key={w.id} className="rounded-lg border border-border bg-surface p-4 text-sm shadow-sm">
                 <p className="flex flex-wrap items-center justify-between gap-2 font-medium text-text">
                   {w.fullName}
                   {w.isActive ? (
-                    <Badge label={today ? 'Synced today' : 'Not today'} tone={today ? 'success' : 'warning'} />
+                    <Badge label={syncedToday ? 'Synced today' : 'Not today'} tone={syncedToday ? 'success' : 'warning'} />
                   ) : (
                     <Badge label="Inactive" />
                   )}
@@ -164,7 +169,15 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
           table={table}
           empty={rows.length === 0 ? (filtered ? 'No records match these filters' : 'Nothing received yet') : null}
           columns={[
-            { label: 'Delivery date', width: 14.5, sortBy: 'date', descendingFirst: true },
+            {
+              label: 'Delivery date',
+              width: 15,
+              sortBy: 'date',
+              descendingFirst: true,
+              filter: (
+                <input type="date" name="date" max={today} aria-label="Filter by delivery date" defaultValue={params.date} className={FILTER_FIELD_CLASS} />
+              ),
+            },
             {
               label: 'Customer',
               width: 18,
@@ -189,16 +202,25 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
             },
             {
               label: 'Record',
-              width: 14,
+              width: 15,
               filter: (
-                <select name="status" aria-label="Filter by record" defaultValue={params.status ?? ''} className={FILTER_FIELD_CLASS}>
-                  <option value="">Any</option>
-                  {Object.entries(STATUS_LABEL).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-col gap-1">
+                  <select name="status" aria-label="Filter by record" defaultValue={params.status ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any</option>
+                    {Object.entries(STATUS_LABEL).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <select name="quantity" aria-label="Filter by quantity" defaultValue={params.quantity ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any quantity</option>
+                    <QuantityOptions items={records.map((r) => ({
+                        quantity: Number(r.payload.delivered_quantity_ml),
+                        unit: productById.get(String(r.payload.milk_type_id))?.unit,
+                      }))} />
+                  </select>
+                </div>
               ),
             },
             {
@@ -217,16 +239,19 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
             },
             {
               label: 'Received',
-              width: 25,
+              width: 23.5,
               sortBy: 'received',
               descendingFirst: true,
               filter: (
-                <select name="kind" aria-label="Filter by when it arrived" defaultValue={params.kind ?? ''} className={FILTER_FIELD_CLASS}>
-                  <option value="">Any</option>
-                  <option value="on_time">Same day</option>
-                  <option value="late">Synced late</option>
-                  <option value="conflict">Conflict</option>
-                </select>
+                <div className="flex flex-col gap-1">
+                  <select name="kind" aria-label="Filter by when it arrived" defaultValue={params.kind ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any</option>
+                    <option value="on_time">Same day</option>
+                    <option value="late">Synced late</option>
+                    <option value="conflict">Conflict</option>
+                  </select>
+                  <input type="date" name="received" max={today} aria-label="Filter by date received" defaultValue={params.received} className={FILTER_FIELD_CLASS} />
+                </div>
               ),
             },
           ]}

@@ -22,7 +22,7 @@ import { BulkBillsButton } from './bulk-bills-button';
 import { CreateBillButton } from './create-bill-button';
 import { GenerateAllCard } from './generate-all-card';
 
-const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
+const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due', 'dueFrom'] as const;
 const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
@@ -39,7 +39,11 @@ export default async function BillingListPage({ searchParams }: PageProps) {
     listBillingPage(
       supabase,
       month,
-      { ...params, minTotalPaise: params.min ? parseRupeesToPaise(params.min) : null },
+      {
+        ...params,
+        minTotalPaise: parseRupeesToPaise(params.min ?? ''),
+        minDuePaise: parseRupeesToPaise(params.dueFrom ?? ''),
+      },
       table.sort,
       table,
     ),
@@ -176,11 +180,14 @@ export default async function BillingListPage({ searchParams }: PageProps) {
               sortBy: 'due',
               descendingFirst: true,
               filter: (
-                <select name="due" aria-label="Filter by amount due" defaultValue={params.due ?? ''} className={FILTER_FIELD_CLASS}>
-                  <option value="">Any</option>
-                  <option value="yes">Due</option>
-                  <option value="no">No dues</option>
-                </select>
+                <div className="flex flex-col gap-1">
+                  <select name="due" aria-label="Filter by amount due" defaultValue={params.due ?? ''} className={FILTER_FIELD_CLASS}>
+                    <option value="">Any</option>
+                    <option value="yes">Due</option>
+                    <option value="no">No dues</option>
+                  </select>
+                  <input name="dueFrom" inputMode="decimal" aria-label="Filter by lowest amount due, in rupees" defaultValue={params.dueFrom} placeholder="From ₹" className={FILTER_FIELD_CLASS} />
+                </div>
               ),
             },
             { label: 'Action', width: 13, hideLabel: true },

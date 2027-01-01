@@ -20,7 +20,7 @@ import { NewRouteForm } from './new-route-form';
 import { NewWorkerForm } from './new-worker-form';
 import { WorkerActiveButton, WorkerRouteSelect } from './worker-row-actions';
 
-const WORKER_FILTERS = ['name', 'route', 'customers', 'phone', 'status'] as const;
+const WORKER_FILTERS = ['name', 'route', 'customers', 'today', 'phone', 'last', 'status'] as const;
 const ROUTE_FILTERS = ['routeName', 'about', 'routeWorker'] as const;
 
 const LIST_CLASS = 'overflow-clip rounded-lg border border-border bg-surface shadow-sm';
@@ -43,11 +43,21 @@ export default async function WorkersPage({ searchParams }: PageProps) {
   const active = workers.filter((w) => w.isActive);
   const isSynced = (workerId: string) => phoneSynced(phones.byWorker.get(workerId), phones.requestedAt);
   const assignedTo = (workerId: string) => customers.filter((c) => c.assigned_worker_id === workerId).length;
+  const todayOf = (workerId: string) => report.filter((r) => r.workerId === workerId);
+  const recorded = (rows: typeof report) => rows.filter((r) => r.delivery !== null).length;
+  const lastRecord = (workerId: string) => records.find((r) => r.worker_id === workerId);
+  const lastKind = (workerId: string) => {
+    const last = lastRecord(workerId);
+    if (!last) return 'none';
+    return todayInBusinessTimezone(new Date(last.server_received_at)) === todayInBusinessTimezone() ? 'today' : 'earlier';
+  };
   const shownWorkers = workers.filter(
     (w) =>
       (matches(w.fullName, params.name) || matches(w.phone, params.name)) &&
       (!params.route || (w.route?.id ?? 'none') === params.route) &&
       (!params.customers || assignedTo(w.id) > 0 === (params.customers === 'yes')) &&
+      (!params.today || recorded(todayOf(w.id)) > 0 === (params.today === 'yes')) &&
+      (!params.last || lastKind(w.id) === params.last) &&
       (!params.phone || (w.isActive && isSynced(w.id) === (params.phone === 'synced'))) &&
       (!params.status || w.isActive === (params.status === 'active')),
   );
@@ -127,7 +137,7 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                 },
                 {
                   label: 'Route',
-                  width: 13,
+                  width: 12,
                   filter: (
                     <select name="route" aria-label="Filter by route" defaultValue={params.route ?? ''} className={FILTER_FIELD_CLASS}>
                       <option value="">All</option>
@@ -151,7 +161,17 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                     </select>
                   ),
                 },
-                { label: 'Today', width: 10 },
+                {
+                  label: 'Today',
+                  width: 11,
+                  filter: (
+                    <select name="today" aria-label="Filter by today's records" defaultValue={params.today ?? ''} className={FILTER_FIELD_CLASS}>
+                      <option value="">Any</option>
+                      <option value="yes">Some recorded</option>
+                      <option value="no">None recorded</option>
+                    </select>
+                  ),
+                },
                 {
                   label: 'Phone',
                   width: 12,
@@ -163,15 +183,26 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                     </select>
                   ),
                 },
-                { label: 'Last record', width: 12 },
+                {
+                  label: 'Last record',
+                  width: 12,
+                  filter: (
+                    <select name="last" aria-label="Filter by last record" defaultValue={params.last ?? ''} className={FILTER_FIELD_CLASS}>
+                      <option value="">Any</option>
+                      <option value="today">Today</option>
+                      <option value="earlier">Earlier</option>
+                      <option value="none">None lately</option>
+                    </select>
+                  ),
+                },
                 { label: 'Actions', width: 26, hideLabel: true },
               ]}
             >
               {shownWorkers.map((worker) => {
                 const assigned = assignedTo(worker.id);
-                const today = report.filter((r) => r.workerId === worker.id);
+                const today = todayOf(worker.id);
                 const phone = phones.byWorker.get(worker.id);
-                const last = records.find((r) => r.worker_id === worker.id);
+                const last = lastRecord(worker.id);
                 return (
                   <tr key={worker.id}>
                     <td className="px-2 py-2.5 max-md:col-span-full">
@@ -193,7 +224,7 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                       </Link>
                     </td>
                     <td data-label="Today" className="px-2 py-2.5 text-text-secondary tabular-nums">
-                      {today.filter((r) => r.delivery !== null).length} of {today.length} recorded
+                      {recorded(today)} of {today.length} recorded
                     </td>
                     <td className="px-2 py-2.5 max-md:order-2">
                       {worker.isActive ? (

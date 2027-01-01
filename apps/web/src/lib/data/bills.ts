@@ -39,6 +39,7 @@ export type BillingListFilters = {
   status?: string;
   minTotalPaise?: number | null;
   due?: string;
+  minDuePaise?: number | null;
 };
 
 export const BILLING_SORT_COLUMNS = {
@@ -64,6 +65,7 @@ export async function listBillingPage(
   if (filters.minTotalPaise) query = query.gte('total_paise', filters.minTotalPaise);
   if (filters.due === 'yes') query = query.gt('due_paise', 0);
   if (filters.due === 'no') query = query.lte('due_paise', 0);
+  if (filters.minDuePaise) query = query.gte('due_paise', filters.minDuePaise);
 
   const from = (page - 1) * perPage;
   const { data, count, error } = await query

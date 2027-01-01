@@ -99,6 +99,8 @@ export type PaymentListRow = Database['public']['Views']['payment_list']['Row'];
 export type PaymentListFilters = {
   /** First day of the month, or null for every month. */
   month: string | null;
+  /** YYYY-MM-DD, within the month when there is one. */
+  date?: string;
   name?: string;
   bill?: string;
   reference?: string;
@@ -124,6 +126,7 @@ export async function listPaymentPage(
   if (filters.month) {
     query = query.gte('payment_date', filters.month).lt('payment_date', shiftMonth(filters.month, 1));
   }
+  if (filters.date) query = query.eq('payment_date', filters.date);
   if (filters.name) query = query.ilike('full_name', contains(filters.name));
   if (filters.bill) query = query.ilike('bill_number', contains(filters.bill));
   if (filters.reference) query = query.ilike('transaction_reference', contains(filters.reference));

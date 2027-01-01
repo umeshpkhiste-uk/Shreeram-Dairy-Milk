@@ -1,4 +1,4 @@
-import { formatBillingMonth, shiftMonth } from '@shreeram/shared';
+import { formatBillingMonth, formatQuantity, shiftMonth, type ProductUnit } from '@shreeram/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -63,6 +63,21 @@ export function pageOf<T>(
 /** Whether `text` contains what was typed in a filter box; an empty box matches everything. */
 export const matches = (text: string | null, typed: string | undefined) =>
   !typed || (text ?? '').toLowerCase().includes(typed.toLowerCase());
+
+/** A dropdown's choices: each quantity among `items`, smallest first. */
+export function QuantityOptions({ items }: { items: { quantity: number; unit: ProductUnit | undefined }[] }) {
+  const labels = new Map<number, Set<string>>();
+  for (const { quantity, unit } of items) {
+    labels.set(quantity, (labels.get(quantity) ?? new Set()).add(formatQuantity(quantity, unit)));
+  }
+  return [...labels]
+    .sort(([a], [b]) => a - b)
+    .map(([quantity, label]) => (
+      <option key={quantity} value={quantity}>
+        {[...label].join(' / ')}
+      </option>
+    ));
+}
 
 export type Column = {
   label: string;

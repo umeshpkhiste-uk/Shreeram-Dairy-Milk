@@ -14,7 +14,7 @@ export async function claimPaymentAction(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const amountPaise = parseRupeesToPaise(String(formData.get('amountRupees') ?? ''));
+  const amountPaise = parseRupeesToPaise(String(formData.get('amountRupees') ?? '').replaceAll(',', ''));
   const reference = String(formData.get('reference') ?? '').replace(/\s/g, '');
   if (amountPaise === null || amountPaise <= 0) return { error: 'Enter the amount you paid.' };
   if (!/^\d{12}$/.test(reference)) return { error: 'Enter the 12-digit UPI transaction number.' };

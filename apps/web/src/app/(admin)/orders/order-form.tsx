@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { startTransition, useActionState, useRef, useState, type FormEvent } from 'react';
 
 import {
@@ -12,7 +13,7 @@ import {
 } from '@shreeram/shared';
 
 import { Icon } from '@/components/icon';
-import { Card, ErrorText, InfoButton, PrimaryButton, SecondaryButton } from '@/components/ui';
+import { buttonClass, Card, ErrorText, InfoButton, PrimaryButton, SecondaryButton } from '@/components/ui';
 
 import { createOrderAction, type ActionState } from './actions';
 
@@ -79,15 +80,15 @@ export function OrderForm({
   const [pickedId, setPickedId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [itemError, setItemError] = useState<string | null>(null);
-  const [placedFor, setPlacedFor] = useState<string | null>(null);
+  const [placed, setPlaced] = useState<{ name: string; orderId: string } | null>(null);
 
   const [state, submitOrder, pending] = useActionState<ActionState, FormData>(
     async (prev, formData) => {
       const result = await createOrderAction(prev, formData);
       confirmDialog.current?.close();
-      if (!result.error) {
+      if (result.orderId) {
         formRef.current?.reset();
-        setPlacedFor(String(formData.get('customerName')).trim());
+        setPlaced({ name: String(formData.get('customerName')).trim(), orderId: result.orderId });
         setCustomerName('');
         setWorkerId('');
         setOrderDate(todayInBusinessTimezone());
@@ -109,7 +110,7 @@ export function OrderForm({
 
   function changeCustomer(name: string) {
     setCustomerName(name);
-    setPlacedFor(null);
+    setPlaced(null);
     const usualWorker = findCustomer(name)?.workerId;
     if (usualWorker) setWorkerId(usualWorker);
   }
@@ -380,10 +381,13 @@ export function OrderForm({
 
         <Card className="flex flex-col gap-4 @4xl:sticky @4xl:top-0">
           <h2 className="text-lg font-semibold text-text">Order summary</h2>
-          {placedFor ? (
-            <p role="status" className="rounded-md bg-success-bg px-3 py-2 text-sm text-success">
-              Order placed for {placedFor}. It is in Recent orders below.
-            </p>
+          {placed ? (
+            <div role="status" className="flex flex-col gap-2 rounded-md bg-success-bg px-3 py-2 text-sm text-success">
+              Order placed for {placed.name}.
+              <Link href={`/orders/${placed.orderId}/print`} className={`self-end ${buttonClass('info')}`}>
+                View order
+              </Link>
+            </div>
           ) : null}
           {customerName.trim() ? (
             <div className="text-sm text-text-secondary">

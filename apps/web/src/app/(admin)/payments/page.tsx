@@ -6,6 +6,8 @@ import {
   formatPaiseAsRupees,
   parseRupeesToPaise,
   PAYMENT_METHOD_OPTIONS,
+  shiftDate,
+  shiftMonth,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
@@ -26,7 +28,7 @@ import { createClient } from '@/lib/supabase/server';
 
 import { DeleteBillButton } from '../billing/delete-bill-button';
 
-const FILTERS = ['name', 'method', 'reference', 'min', 'bill', 'status'] as const;
+const FILTERS = ['date', 'name', 'method', 'reference', 'min', 'bill', 'status'] as const;
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
 type PageProps = { searchParams: Promise<Params> };
@@ -45,6 +47,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
       supabase,
       {
         month,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') ? params.date : undefined,
         name: params.name,
         bill: params.bill,
         reference: params.reference,
@@ -77,10 +80,10 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
               <Link href={table.href({ month: 'all' })} className={buttonClass('secondary')}>
                 All months
               </Link>
-              <MonthSwitcher month={month} thisMonth={thisMonth} hrefFor={(m) => table.href({ month: m })} />
+              <MonthSwitcher month={month} thisMonth={thisMonth} hrefFor={(m) => table.href({ month: m, date: undefined })} />
             </>
           ) : (
-            <Link href={table.href({ month: thisMonth })} className={buttonClass('secondary')}>
+            <Link href={table.href({ month: thisMonth, date: undefined })} className={buttonClass('secondary')}>
               This month
             </Link>
           )
@@ -128,10 +131,26 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
           table={table}
           empty={rows.length === 0 ? (filtered ? 'No payments match these filters' : 'No payments yet') : null}
           columns={[
-            { label: 'Date', width: 10.5, sortBy: 'date', descendingFirst: true },
+            {
+              label: 'Date',
+              width: 15,
+              sortBy: 'date',
+              descendingFirst: true,
+              filter: (
+                <input
+                  type="date"
+                  name="date"
+                  aria-label="Filter by payment date"
+                  min={month ?? undefined}
+                  max={month ? shiftDate(shiftMonth(month, 1), -1) : undefined}
+                  defaultValue={params.date}
+                  className={FILTER_FIELD_CLASS}
+                />
+              ),
+            },
             {
               label: 'Customer',
-              width: 21.5,
+              width: 18.5,
               sortBy: 'name',
               filter: (
                 <input name="name" aria-label="Filter by customer" defaultValue={params.name} placeholder="Search name" className={FILTER_FIELD_CLASS} />
@@ -139,7 +158,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
             },
             {
               label: 'Method',
-              width: 12.5,
+              width: 11,
               filter: (
                 <select name="method" aria-label="Filter by method" defaultValue={params.method ?? ''} className={FILTER_FIELD_CLASS}>
                   <option value="">Any</option>
@@ -160,7 +179,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
             },
             {
               label: 'Amount',
-              width: 11,
+              width: 11.5,
               sortBy: 'amount',
               descendingFirst: true,
               filter: (
@@ -169,7 +188,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
             },
             {
               label: 'Bill',
-              width: 13.5,
+              width: 13,
               filter: (
                 <input name="bill" aria-label="Filter by bill number" defaultValue={params.bill} placeholder="Bill number" className={FILTER_FIELD_CLASS} />
               ),

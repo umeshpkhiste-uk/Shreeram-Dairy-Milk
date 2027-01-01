@@ -1,4 +1,5 @@
 import {
+  customerProducts,
   readAll,
   readByIds,
   todayInBusinessTimezone,
@@ -49,9 +50,12 @@ export type CustomerListFilters = {
   mobile?: string;
   area?: string;
   productId?: string;
+  /** Takes this many ml or grams daily, of `productId` when that is given too. */
+  quantity?: number;
   /** A worker's id, or 'none' for customers without one. */
   workerId?: string;
   due?: 'yes' | 'no';
+  minDuePaise?: number | null;
   status: CustomerStatus | 'all';
 };
 
@@ -70,10 +74,19 @@ function customerListQuery(supabase: SupabaseServerClient, filters: CustomerList
   if (filters.mobile) query = query.ilike('mobile_number', contains(filters.mobile));
   if (filters.area) query = query.eq('locality', filters.area);
   if (filters.productId) query = query.contains('product_ids', [filters.productId]);
+  if (filters.quantity !== undefined) {
+    const { productId, quantity } = filters;
+    const extra = JSON.stringify([{ milk_type_id: productId, quantity_ml: quantity }]).replaceAll('"', '\\"');
+    const main = `default_daily_quantity_ml.eq.${quantity}`;
+    query = query.or(
+      `${productId ? `and(milk_type_id.eq.${productId},${main})` : main},extra_products.cs."${extra}"`,
+    );
+  }
   if (filters.workerId === 'none') query = query.is('assigned_worker_id', null);
   else if (filters.workerId) query = query.eq('assigned_worker_id', filters.workerId);
   if (filters.due === 'yes') query = query.gt('due_paise', 0);
   if (filters.due === 'no') query = query.lte('due_paise', 0);
+  if (filters.minDuePaise) query = query.gte('due_paise', filters.minDuePaise);
   if (filters.status !== 'all') query = query.eq('status', filters.status);
   return query;
 }
@@ -113,6 +126,18 @@ export async function listCustomerPage(
   }
   if (error) throw error;
   return { rows: data ?? [], total: count ?? 0, page };
+}
+
+/** What every customer takes daily. */
+export async function listCustomerProducts(supabase: SupabaseServerClient) {
+  const customers = await readAll((from, to) =>
+    supabase
+      .from('customers')
+      .select('milk_type_id, default_daily_quantity_ml, extra_products')
+      .order('id')
+      .range(from, to),
+  );
+  return customers.flatMap(customerProducts);
 }
 
 export async function listCustomerAreas(supabase: SupabaseServerClient): Promise<string[]> {
