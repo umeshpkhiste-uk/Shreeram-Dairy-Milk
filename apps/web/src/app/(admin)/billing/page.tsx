@@ -22,6 +22,8 @@ import { CreateBillButton } from './create-bill-button';
 import { GenerateAllCard } from './generate-all-card';
 
 const FILTERS = ['name', 'mobile', 'bill', 'status', 'min', 'due'] as const;
+// Real billing starts here; bills for earlier months would add old dues to it.
+const FIRST_BILLED_MONTH = '2027-01-01';
 const STATUSES = ['draft', 'finalized', 'partially_paid', 'paid'] as const;
 
 type Params = Partial<Record<(typeof FILTERS)[number] | 'month' | 'sort' | 'per' | 'page', string>>;
@@ -89,7 +91,7 @@ export default async function BillingListPage({ searchParams }: PageProps) {
             {filtered ? ' found' : ''}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
-            {month <= thisMonth ? (
+            {month >= FIRST_BILLED_MONTH && month <= thisMonth ? (
               <BulkBillsButton
                 key={`create-${month}`}
                 show={withoutBill > 0}
