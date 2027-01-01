@@ -9,7 +9,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <div>
-      <PageHeader title="Inbox" description="Payments to check, and draft bills of finished months to generate and send." />
+      <PageHeader back title="Inbox" description="Payments to check, and draft bills of finished months to generate and send." />
       {items.length === 0 ? (
         <EmptyState title="Nothing waiting" description="There are no payments to check or draft bills." />
       ) : (

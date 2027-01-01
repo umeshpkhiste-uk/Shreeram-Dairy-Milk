@@ -68,6 +68,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
   return (
     <div>
       <PageHeader
+        back
         title="Daily deliveries"
         description={formatDateWithWeekday(date)}
         actions={

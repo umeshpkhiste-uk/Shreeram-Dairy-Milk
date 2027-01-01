@@ -1,22 +1,37 @@
-import { customerProducts, formatPaiseAsRupees, formatQuantity } from '@shreeram/shared';
+import {
+  customerProducts,
+  formatDate,
+  formatPaiseAsRupees,
+  formatQuantity,
+  liveCustomerGroups,
+  todayInBusinessTimezone,
+} from '@shreeram/shared';
 import Link from 'next/link';
 
-import { FILTER_FIELD_CLASS, readTableState, SortHeading, TableFooter } from '@/components/data-table';
+import { FILTER_FIELD_CLASS, pageOf, readTableState, SortHeading, TableFooter } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
 import {
   CUSTOMER_SORT_COLUMNS,
+  customersAddedOn,
   listCustomerAreas,
   listCustomerPage,
+  listCustomers,
+  listCustomersByIds,
   type CustomerListFilters,
 } from '@/lib/data/customers';
+import { listDayReport } from '@/lib/data/day-report';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
+import type { SupabaseServerClient } from '@/lib/data/types';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
-const FILTERS = ['name', 'mobile', 'area', 'product', 'worker', 'due', 'status'] as const;
+const FILTERS = ['name', 'mobile', 'area', 'product', 'worker', 'due', 'status', 'show'] as const;
 
-type Params = Partial<Record<(typeof FILTERS)[number] | 'sort' | 'per' | 'page', string>>;
+/** The Dashboard's customer counts, as lists. */
+const GROUPS = ['double', 'off', 'starting', 'added'] as const;
+
+type Params = Partial<Record<(typeof FILTERS)[number] | 'date' | 'sort' | 'per' | 'page', string>>;
 type PageProps = { searchParams: Promise<Params> };
 
 export default async function CustomersPage({ searchParams }: PageProps) {
@@ -41,12 +56,23 @@ export default async function CustomersPage({ searchParams }: PageProps) {
     status: params.status === 'inactive' || params.status === 'all' ? params.status : 'active',
   };
   const table = readTableState('/customers', params, CUSTOMER_SORT_COLUMNS, 'name');
-  const { rows, total, page } = await listCustomerPage(supabase, filters, table.sort, table);
+  const today = todayInBusinessTimezone();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') && params.date! <= today ? params.date! : today;
+  const show = GROUPS.find((g) => g === params.show);
+  const { rows, total, page } = show
+    ? pageOf(
+        await listCustomersByIds(supabase, await groupIds(supabase, show, date), filters),
+        table,
+        (c) => (table.sort.by === 'due' ? c.due_paise : table.sort.by === 'area' ? (c.locality ?? '') : c.full_name),
+      )
+    : await listCustomerPage(supabase, filters, table.sort, table);
+  const day = date === today ? 'today' : `on ${formatDate(date)}`;
   const filtered = FILTERS.some((f) => params[f] && !(f === 'status' && params[f] === 'active'));
 
   return (
     <div>
       <PageHeader
+        back
         title="Customers"
         actions={
           <Link href="/customers/new" className={buttonClass('primary')}>
@@ -57,6 +83,7 @@ export default async function CustomersPage({ searchParams }: PageProps) {
 
       <FilterForm className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
         <input type="hidden" name="sort" value={params.sort ?? ''} />
+        <input type="hidden" name="date" value={date === today ? '' : date} />
 
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2">
           <p className="text-sm text-text-secondary" aria-live="polite">
@@ -65,7 +92,21 @@ export default async function CustomersPage({ searchParams }: PageProps) {
             {total === 1 ? 'customer' : 'customers'}
             {filtered ? ' found' : ''}
           </p>
-          {filtered ? <ClearFiltersButton keep={['per']} /> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {filtered ? <ClearFiltersButton keep={['per']} /> : null}
+            <select
+              name="show"
+              aria-label="Which customers"
+              defaultValue={show ?? ''}
+              className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+            >
+              <option value="">All customers</option>
+              <option value="double">Double delivery {day}</option>
+              <option value="off">No delivery {day}</option>
+              <option value="starting">{date === today ? 'Starting later' : `Starting after ${formatDate(date)}`}</option>
+              <option value="added">Added today</option>
+            </select>
+          </div>
         </div>
 
         <div className="overflow-x-auto border-y border-border">
@@ -205,4 +246,10 @@ export default async function CustomersPage({ searchParams }: PageProps) {
       </FilterForm>
     </div>
   );
+}
+
+async function groupIds(supabase: SupabaseServerClient, show: (typeof GROUPS)[number], date: string) {
+  const active = await listCustomers(supabase, { status: 'active' });
+  if (show === 'added') return customersAddedOn(active, todayInBusinessTimezone()).map((c) => c.id);
+  return liveCustomerGroups(active, await listDayReport(supabase, date), date)[show];
 }

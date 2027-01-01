@@ -1,10 +1,10 @@
+import { BackButton } from '@/components/back-button';
 import { Card, PageHeader } from '@/components/ui';
 import { listCustomerAreas } from '@/lib/data/customers';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
-import { BackButton } from '../../billing/[id]/back-button';
 import { createCustomerAction } from '../actions';
 import { CustomerForm } from '../customer-form';
 

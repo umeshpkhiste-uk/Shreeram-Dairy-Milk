@@ -68,6 +68,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
   return (
     <div>
       <PageHeader
+        back
         title="Payments"
         actions={
           month ? (

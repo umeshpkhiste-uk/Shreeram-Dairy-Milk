@@ -20,6 +20,7 @@ import {
   whatsappNumber,
 } from '@shreeram/shared';
 
+import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
 import { Badge, buttonClass, Card, EmptyState, PrimaryButton, Table, WarningButton } from '@/components/ui';
 import { listBillsForCustomer } from '@/lib/data/bills';
@@ -38,7 +39,6 @@ import { getLastPayment } from '@/lib/data/payments';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
-import { BackButton } from '../../billing/[id]/back-button';
 import { setCustomerStatusAction, updateCustomerAction } from '../actions';
 import { CustomerForm } from '../customer-form';
 import { setCustomerRateAction } from './actions';

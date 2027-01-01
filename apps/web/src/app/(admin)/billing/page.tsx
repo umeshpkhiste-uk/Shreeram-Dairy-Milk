@@ -53,6 +53,7 @@ export default async function BillingListPage({ searchParams }: PageProps) {
   return (
     <div>
       <PageHeader
+        back
         title="Billing"
         actions={
           <MonthSwitcher month={month} thisMonth={thisMonth} hrefFor={(m) => table.href({ month: m })} />

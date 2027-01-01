@@ -17,6 +17,7 @@ import {
   unitLabel,
 } from '@shreeram/shared';
 
+import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
 import { Badge, buttonClass, Card, DangerButton, PrimaryButton } from '@/components/ui';
 import { getBillDocument, getBillWithDetails, listUnbilledMonths } from '@/lib/data/bills';
@@ -32,7 +33,6 @@ import {
   voidPaymentAction,
 } from '../actions';
 import { AdjustmentForm } from './adjustment-form';
-import { BackButton } from './back-button';
 import { CancelBillForm } from './cancel-bill-form';
 import { GenerateBillButton } from './generate-bill-button';
 import { NewPaymentLinkButton } from './new-payment-link-button';

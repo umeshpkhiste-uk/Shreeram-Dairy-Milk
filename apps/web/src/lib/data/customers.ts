@@ -1,4 +1,11 @@
-import { readAll, type CustomerFormValues, type CustomerStatus, type Database } from '@shreeram/shared';
+import {
+  readAll,
+  readByIds,
+  todayInBusinessTimezone,
+  type CustomerFormValues,
+  type CustomerStatus,
+  type Database,
+} from '@shreeram/shared';
 
 import type { SupabaseServerClient } from './types';
 
@@ -57,13 +64,7 @@ export const CUSTOMER_SORT_COLUMNS = {
 /** An ilike pattern for text containing `term`, whatever characters it has. */
 export const contains = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
 
-/** One page of the Customers list, filtered and sorted by the database. */
-export async function listCustomerPage(
-  supabase: SupabaseServerClient,
-  filters: CustomerListFilters,
-  sort: { by: keyof typeof CUSTOMER_SORT_COLUMNS; descending: boolean },
-  { page, perPage }: { page: number; perPage: number },
-): Promise<{ rows: CustomerListRow[]; total: number; page: number }> {
+function customerListQuery(supabase: SupabaseServerClient, filters: CustomerListFilters) {
   let query = supabase.from('customer_list').select('*', { count: 'exact' });
   if (filters.name) query = query.ilike('full_name', contains(filters.name));
   if (filters.mobile) query = query.ilike('mobile_number', contains(filters.mobile));
@@ -74,7 +75,32 @@ export async function listCustomerPage(
   if (filters.due === 'yes') query = query.gt('due_paise', 0);
   if (filters.due === 'no') query = query.lte('due_paise', 0);
   if (filters.status !== 'all') query = query.eq('status', filters.status);
+  return query;
+}
 
+/** Those of `ids` that match the filters, unsorted. */
+export async function listCustomersByIds(
+  supabase: SupabaseServerClient,
+  ids: string[],
+  filters: CustomerListFilters,
+): Promise<CustomerListRow[]> {
+  return readByIds(ids, (group, from, to) =>
+    customerListQuery(supabase, filters).in('id', group).order('id').range(from, to),
+  );
+}
+
+/** Entered into the app on `date`. */
+export const customersAddedOn = (customers: CustomerRow[], date: string) =>
+  customers.filter((c) => todayInBusinessTimezone(new Date(c.created_at)) === date);
+
+/** One page of the Customers list, filtered and sorted by the database. */
+export async function listCustomerPage(
+  supabase: SupabaseServerClient,
+  filters: CustomerListFilters,
+  sort: { by: keyof typeof CUSTOMER_SORT_COLUMNS; descending: boolean },
+  { page, perPage }: { page: number; perPage: number },
+): Promise<{ rows: CustomerListRow[]; total: number; page: number }> {
+  const query = customerListQuery(supabase, filters);
   const from = (page - 1) * perPage;
   const { data, count, error } = await query
     .order(CUSTOMER_SORT_COLUMNS[sort.by], { ascending: !sort.descending, nullsFirst: false })

@@ -1,4 +1,4 @@
-import { liveCustomerCounts, mergeDeliveryReport, type CustomerRow, type DeliveryRow } from './metrics';
+import { liveCustomerGroups, mergeDeliveryReport, type CustomerRow, type DeliveryRow } from './metrics';
 
 function customer(overrides: Partial<CustomerRow> = {}): CustomerRow {
   return {
@@ -68,8 +68,8 @@ describe('mergeDeliveryReport', () => {
   });
 });
 
-describe('liveCustomerCounts', () => {
-  it('counts each live customer once, and the parts add up', () => {
+describe('liveCustomerGroups', () => {
+  it('puts each live customer in one group, and the parts add up', () => {
     const customers = [
       customer({ id: 'two-products' }),
       customer({ id: 'one-of-two' }),
@@ -87,12 +87,12 @@ describe('liveCustomerCounts', () => {
       row('told-not-to', 'skipped'),
       row('stopped', 'completed'),
     ];
-    expect(liveCustomerCounts(customers, report, '2026-01-15')).toEqual({
-      live: 5,
-      getting: 2,
-      double: 1,
-      off: 2,
-      starting: 1,
+    expect(liveCustomerGroups(customers, report, '2026-01-15')).toEqual({
+      live: ['two-products', 'one-of-two', 'told-not-to', 'alternate-off', 'later'],
+      getting: ['two-products', 'one-of-two'],
+      double: ['two-products'],
+      off: ['told-not-to', 'alternate-off'],
+      starting: ['later'],
     });
   });
 });

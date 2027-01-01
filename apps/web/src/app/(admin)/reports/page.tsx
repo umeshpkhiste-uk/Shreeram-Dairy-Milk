@@ -75,6 +75,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
   return (
     <div>
       <PageHeader
+        back
         title="Reports"
         actions={
           <>

@@ -36,6 +36,7 @@ export default async function OrdersPage({ searchParams }: PageProps) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
+        back
         title="New Order"
         description="One-time orders for items outside the daily milk subscription — paneer, ghee, dahi, and the rest of the price list. These aren't added to the customer's monthly bill; the assigned worker sees them as a delivery reminder."
       />

@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { formatDate, formatDateTime, formatQuantity, todayInBusinessTimezone } from '@shreeram/shared';
 
+import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
 import {
   FILTER_FIELD_CLASS,
@@ -19,7 +20,6 @@ import { listReceivedRecords, listSyncFailures } from '@/lib/data/sync';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
-import { BackButton } from '../../billing/[id]/back-button';
 
 import { dismissSyncFailureAction } from './actions';
 

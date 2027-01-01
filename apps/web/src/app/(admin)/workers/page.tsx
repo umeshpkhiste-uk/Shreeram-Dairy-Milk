@@ -37,6 +37,7 @@ export default async function WorkersPage() {
       <LiveRefresh />
       <section>
         <PageHeader
+          back
           title="Workers & Routes"
           description={`${active.length} active workers · ${active.filter((w) => isSynced(w.id)).length} of ${active.length} phones synced`}
           actions={

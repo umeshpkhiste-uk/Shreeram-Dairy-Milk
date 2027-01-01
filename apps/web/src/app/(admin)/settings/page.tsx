@@ -17,7 +17,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Settings" />
+      <PageHeader back title="Settings" />
 
       <Card>
         <BusinessSettingsForm settings={settings} action={updateBusinessSettingsAction} />

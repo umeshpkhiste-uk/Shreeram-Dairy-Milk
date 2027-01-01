@@ -12,6 +12,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   return (
     <div>
       <PageHeader
+        back
         title="Notifications"
         description="Delivery conflicts, flagged bills, and today's missed deliveries."
       />

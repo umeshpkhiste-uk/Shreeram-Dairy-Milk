@@ -24,6 +24,7 @@ import {
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
+import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
 import {
   Badge,
@@ -49,7 +50,6 @@ import { getCustomer } from '@/lib/data/customers';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { createClient } from '@/lib/supabase/server';
 
-import { BackButton } from '../../billing/[id]/back-button';
 
 import {
   createBillForMonthAction,

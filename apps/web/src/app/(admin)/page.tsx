@@ -5,7 +5,7 @@ import {
   formatBillingMonth,
   formatDateWithWeekday,
   formatPaiseAsRupees,
-  liveCustomerCounts,
+  liveCustomerGroups,
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
@@ -14,7 +14,7 @@ import { SyncButton } from '@/components/sync-button';
 import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
 import { listInboxItems, listNotificationItems, type AttentionItem } from '@/lib/data/attention';
 import { getBillingMonthTotals } from '@/lib/data/bills';
-import { listCustomerPage, listCustomers } from '@/lib/data/customers';
+import { customersAddedOn, listCustomerPage, listCustomers } from '@/lib/data/customers';
 import { DAY_STATUSES, listDayReport, quantityByProduct } from '@/lib/data/day-report';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listWorkers } from '@/lib/data/workers';
@@ -49,10 +49,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       ),
     ]);
   const delivered = report.filter((r) => r.status === 'completed' || r.status === 'partial').length;
-  const customers = liveCustomerCounts(activeCustomers, report, date);
-  const addedToday = activeCustomers.filter(
-    (c) => todayInBusinessTimezone(new Date(c.created_at)) === today,
-  ).length;
+  const customers = liveCustomerGroups(activeCustomers, report, date);
+  const addedToday = customersAddedOn(activeCustomers, today).length;
   const unassigned = activeCustomers.filter((c) => !c.assigned_worker_id).length;
   const day = date === today ? 'today' : 'that day';
   const salesPaise = report.reduce((sum, r) => sum + r.amountPaise, 0);
@@ -109,10 +107,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               <h2 className="font-semibold text-text">Live customers</h2>
               <Link
                 href="/customers"
-                aria-label={`${customers.live} live customers, open Customers`}
+                aria-label={`${customers.live.length} live customers, open Customers`}
                 className="text-4xl font-semibold text-primary tabular-nums hover:underline"
               >
-                {customers.live}
+                {customers.live.length}
               </Link>
             </div>
             <Link href="/customers" className={buttonClass('info')}>
@@ -120,11 +118,11 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             </Link>
           </div>
           <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            <CustomerCount label={`To deliver ${day}`} count={customers.getting} href={`/deliveries?date=${date}`} />
-            <CustomerCount label="Double delivery" count={customers.double} />
-            <CustomerCount label={`No delivery ${day}`} count={customers.off} />
-            <CustomerCount label="Starting later" count={customers.starting} />
-            <CustomerCount label="Added today" count={addedToday} />
+            <CustomerCount label={`To deliver ${day}`} count={customers.getting.length} href={`/deliveries?date=${date}`} />
+            <CustomerCount label="Double delivery" count={customers.double.length} href={`/customers?show=double&date=${date}`} />
+            <CustomerCount label={`No delivery ${day}`} count={customers.off.length} href={`/customers?show=off&date=${date}`} />
+            <CustomerCount label="Starting later" count={customers.starting.length} href={`/customers?show=starting&date=${date}`} />
+            <CustomerCount label="Added today" count={addedToday} href="/customers?show=added" />
             <CustomerCount label="Without a worker" count={unassigned} href="/customers?worker=none" />
           </ul>
         </Card>
@@ -173,16 +171,21 @@ export default async function DashboardPage({ searchParams }: PageProps) {
           <h2 className="font-semibold text-text">Workers</h2>
           <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
             {progress.map((w) => (
-              <li key={w.name} className="py-2.5">
-                <div className="flex justify-between gap-4">
-                  <span className="font-medium text-text">{w.name}</span>
-                  <span className="text-text-secondary tabular-nums">
-                    {w.done} of {w.due} delivered
-                  </span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
-                  <div className="h-full bg-success" style={{ width: `${(w.done / w.due) * 100}%` }} />
-                </div>
+              <li key={w.name}>
+                <Link
+                  href={`/deliveries?date=${date}&workerId=${w.id ?? 'none'}`}
+                  className="block rounded-md px-2 py-2.5 transition hover:bg-surface-muted"
+                >
+                  <div className="flex justify-between gap-4">
+                    <span className="font-medium text-text">{w.name}</span>
+                    <span className="text-text-secondary tabular-nums">
+                      {w.done} of {w.due} delivered
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
+                    <div className="h-full bg-success" style={{ width: `${(w.done / w.due) * 100}%` }} />
+                  </div>
+                </Link>
               </li>
             ))}
           </ul>
@@ -192,11 +195,16 @@ export default async function DashboardPage({ searchParams }: PageProps) {
           <h2 className="font-semibold text-text">Quantity by product</h2>
           <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
             {quantityByProduct(report, milkTypes).map((p) => (
-              <li key={p.id} className="flex justify-between gap-4 py-2.5">
-                <span className="font-medium text-text">{p.name}</span>
-                <span className="text-right text-text-secondary tabular-nums">
-                  {p.delivered} of {p.planned}
-                </span>
+              <li key={p.id}>
+                <Link
+                  href={`/deliveries?date=${date}&product=${p.id}`}
+                  className="flex justify-between gap-4 rounded-md px-2 py-2.5 transition hover:bg-surface-muted"
+                >
+                  <span className="font-medium text-text">{p.name}</span>
+                  <span className="text-right text-text-secondary tabular-nums">
+                    {p.delivered} of {p.planned}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -204,12 +212,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
 
         <Card>
           <h2 className="font-semibold text-text">Billing, {formatBillingMonth(month)}</h2>
-          <dl className="mt-3 divide-y divide-border border-t border-border text-sm">
-            <Figure label="Customers billed" value={`${billing.billed_customers} of ${billing.customers}`} />
-            <Figure label="Charged" value={formatPaiseAsRupees(billing.charges_paise)} />
-            <Figure label="Received" value={formatPaiseAsRupees(billing.paid_paise)} />
-            <Figure label="Due, with earlier balance" value={formatPaiseAsRupees(billing.due_paise)} />
-          </dl>
+          <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
+            <Figure href="/billing" label="Customers billed" value={`${billing.billed_customers} of ${billing.customers}`} />
+            <Figure href="/billing?sort=-total" label="Charged" value={formatPaiseAsRupees(billing.charges_paise)} />
+            <Figure href="/payments" label="Received" value={formatPaiseAsRupees(billing.paid_paise)} />
+            <Figure href="/billing?due=yes" label="Due, with earlier balance" value={formatPaiseAsRupees(billing.due_paise)} />
+          </ul>
           <div className="mt-3 flex justify-end">
             <Link href="/billing" className={buttonClass('info')}>
               Open billing
@@ -259,31 +267,27 @@ function countByLabel(items: AttentionItem[]) {
   return [...groups.values()];
 }
 
-function CustomerCount({ label, count, href }: { label: string; count: number; href?: string }) {
-  const content = (
-    <>
-      <span className="block text-sm text-text-secondary">{label}</span>
-      <span className="text-xl font-semibold text-text tabular-nums">{count}</span>
-    </>
-  );
+function CustomerCount({ label, count, href }: { label: string; count: number; href: string }) {
   return (
     <li>
-      {href ? (
-        <Link href={href} className="block rounded-md px-2 py-1.5 transition hover:bg-surface-muted">
-          {content}
-        </Link>
-      ) : (
-        <div className="px-2 py-1.5">{content}</div>
-      )}
+      <Link href={href} className="block rounded-md px-2 py-1.5 transition hover:bg-surface-muted">
+        <span className="block text-sm text-text-secondary">{label}</span>
+        <span className="text-xl font-semibold text-text tabular-nums">{count}</span>
+      </Link>
     </li>
   );
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ label, value, href }: { label: string; value: string; href: string }) {
   return (
-    <div className="flex justify-between gap-4 py-2.5">
-      <dt className="text-text-secondary">{label}</dt>
-      <dd className="font-semibold text-text tabular-nums">{value}</dd>
-    </div>
+    <li>
+      <Link
+        href={href}
+        className="flex justify-between gap-4 rounded-md px-2 py-2.5 transition hover:bg-surface-muted"
+      >
+        <span className="text-text-secondary">{label}</span>
+        <span className="font-semibold text-text tabular-nums">{value}</span>
+      </Link>
+    </li>
   );
 }
