@@ -1,4 +1,4 @@
-import type { Database, PaymentMethod } from '@shreeram/shared';
+import { readAll, readByIds, type Database, type PaymentMethod } from '@shreeram/shared';
 
 import { withMarathi } from './milk-types';
 import type { SupabaseServerClient } from './types';
@@ -31,15 +31,16 @@ async function joinOrders(
   const customerIds = [...new Set(orders.map((o) => o.customer_id).filter((id): id is string => !!id))];
   const workerIds = [...new Set(orders.map((o) => o.worker_id))];
 
-  const [itemsRes, customersRes, profilesRes, productsRes] = await Promise.all([
-    supabase.from('order_items').select('*').in('order_id', orderIds),
+  const [orderItems, customersRes, profilesRes, productsRes] = await Promise.all([
+    readByIds(orderIds, (ids, from, to) =>
+      supabase.from('order_items').select('*').in('order_id', ids).order('id').range(from, to),
+    ),
     customerIds.length > 0
       ? supabase.from('customers').select('id, full_name').in('id', customerIds)
       : Promise.resolve({ data: [], error: null }),
     supabase.from('profiles').select('id, full_name').in('id', workerIds),
     supabase.from('products').select('id, name, name_mr, unit'),
   ]);
-  if (itemsRes.error) throw itemsRes.error;
   if (customersRes.error) throw customersRes.error;
   if (profilesRes.error) throw profilesRes.error;
   if (productsRes.error) throw productsRes.error;
@@ -48,7 +49,7 @@ async function joinOrders(
   const workerNameById = new Map((profilesRes.data ?? []).map((p) => [p.id, p.full_name]));
   const productById = new Map((productsRes.data ?? []).map((p) => [p.id, withMarathi(p)]));
   const itemsByOrderId = new Map<string, OrderItemRow[]>();
-  for (const item of itemsRes.data ?? []) {
+  for (const item of orderItems) {
     const list = itemsByOrderId.get(item.order_id) ?? [];
     list.push(item);
     itemsByOrderId.set(item.order_id, list);
@@ -91,6 +92,20 @@ export async function listRecentOrders(
     .limit(limit);
   if (ordersError) throw ordersError;
   return joinOrders(supabase, orders ?? []);
+}
+
+/** Every order placed for a name that is not in the customer list. */
+export async function listWalkInOrders(supabase: SupabaseServerClient): Promise<OrderWithDetails[]> {
+  const orders = await readAll((from, to) =>
+    supabase
+      .from('orders')
+      .select('*')
+      .is('customer_id', null)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
+  return joinOrders(supabase, orders);
 }
 
 /**
