@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { listCustomersForWorker } from '@/lib/api/customers';
 import { listCountedDays, listDeliveriesForWorkerSince, reportSyncFailure, submitDeliveryEvent } from '@/lib/api/deliveries';
 import { getOwnProfile } from '@/lib/api/profile';
-import { clearAllLocalData } from '@/lib/db/clear-local-data';
+import { clearAllLocalData, clearCustomerData } from '@/lib/db/clear-local-data';
 import { db, setProfile, type Profile } from '@/lib/db/db';
 import { recordDelivery } from '@/lib/db/deliveries-repo';
 import { supabase } from '@/lib/supabase/client';
@@ -387,6 +387,24 @@ describe('runSync', () => {
       { delivery_id: 'server-row', status: 'skipped', sync_status: 'conflict' },
     ]);
   });
+});
+
+it('clearCustomerData removes the customers but keeps marks not sent yet', async () => {
+  await mark('completed', 'sent');
+  await runSync();
+  await mark('missed', 'unsent');
+  await db.cached_customers.put({ id: 'sent', full_name: 'A' } as never);
+  await db.counted_days.put({ customer_id: 'sent', milk_type_id: 'milk', quantity_ml: 1, days: [] });
+
+  await clearCustomerData();
+  expect(await db.cached_customers.count()).toBe(0);
+  expect(await db.counted_days.count()).toBe(0);
+  expect(await db.sync_meta.get('lastSyncedAt')).toBeUndefined();
+  expect(await db.local_deliveries.toArray()).toMatchObject([{ customer_id: 'unsent' }]);
+
+  await runSync();
+  expect(submit).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 'unsent' }));
+  expect((await only()).sync_status).toBe('synced');
 });
 
 it('clearAllLocalData empties every table', async () => {

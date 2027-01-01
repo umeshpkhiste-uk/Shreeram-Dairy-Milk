@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import { Icon } from '@/components/icon';
 import { LoadingState } from '@/components/ui';
+import { clearCustomerData } from '@/lib/db/clear-local-data';
 import { getProfile } from '@/lib/db/db';
 import { useLive } from '@/lib/db/use-live';
 import { isActiveWorker } from '@/lib/is-active-worker';
@@ -81,20 +82,26 @@ export default function WorkerLayout({ children }: LayoutProps<'/'>) {
   const profile = useLive(getProfile, []);
 
   const allowed = !!profile && isActiveWorker(profile);
-  const loginUrl =
-    profile && !isActiveWorker(profile)
-      ? '/login?error=not-authorized'
-      : profile === null || sync.phase === 'signedOut'
-        ? '/login'
-        : null;
+  const deactivated = !!profile && !allowed;
+  const loginUrl = deactivated
+    ? '/login?error=not-authorized'
+    : profile === null || sync.phase === 'signedOut'
+      ? '/login'
+      : null;
 
   useEffect(() => {
     if (allowed) initSyncEngine();
   }, [allowed]);
 
   useEffect(() => {
-    if (loginUrl && isOnline) window.location.replace(loginUrl);
-  }, [loginUrl, isOnline]);
+    if (!loginUrl) return;
+    const leave = () => {
+      if (isOnline) window.location.replace(loginUrl);
+    };
+    // A failed delete must not keep the worker here; it runs again on the next visit.
+    if (deactivated) clearCustomerData().catch(console.error).then(leave);
+    else leave();
+  }, [loginUrl, isOnline, deactivated]);
 
   if (!allowed) {
     return (
