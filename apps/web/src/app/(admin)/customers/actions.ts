@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation';
 
 import {
   createCustomer,
+  findActiveCustomersByMobileNumber,
   getCustomer,
   setCustomerProducts,
   setCustomerStatus,
@@ -65,7 +66,15 @@ export async function createCustomerAction(
   const supabase = await createClient();
   let newCustomerId: string;
   try {
-    const customer = await createCustomer(supabase, parsed.data as CustomerFormValues);
+    const values = parsed.data as CustomerFormValues;
+    const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+    const sameMobile = await findActiveCustomersByMobileNumber(supabase, values.mobileNumber);
+    if (sameMobile.some((c) => sameName(c.full_name) === sameName(values.fullName))) {
+      return {
+        error: `${values.fullName} with this mobile number is already a customer. Saving again would bill them twice.`,
+      };
+    }
+    const customer = await createCustomer(supabase, values);
     newCustomerId = customer.id;
   } catch (err) {
     return { error: errorMessage(err, 'Failed to create customer.') };

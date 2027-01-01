@@ -2,6 +2,7 @@ import { shiftMonth, type Database, type PaymentMethod } from '@shreeram/shared'
 
 import type { MonthlyBillRow, PaymentRow } from './bills';
 import { contains } from './customers';
+import { inGroups } from './in-groups';
 import type { SupabaseServerClient } from './types';
 
 export type PaymentClaimRow = Database['public']['Tables']['payment_claims']['Row'];
@@ -176,14 +177,15 @@ export async function listPaymentsForBillIds(
   supabase: SupabaseServerClient,
   billIds: string[],
 ): Promise<PaymentRow[]> {
-  if (billIds.length === 0) return [];
-  const { data, error } = await supabase
-    .from('payments')
-    .select('*')
-    .in('bill_id', billIds)
-    .is('voided_at', null);
-  if (error) throw error;
-  return data ?? [];
+  const groups = await Promise.all(
+    inGroups(billIds).map((ids) =>
+      supabase.from('payments').select('*').in('bill_id', ids).is('voided_at', null),
+    ),
+  );
+  return groups.flatMap(({ data, error }) => {
+    if (error) throw error;
+    return data ?? [];
+  });
 }
 
 /** Makes the UPI pay link on the customer's bill work for 1 more day; only once it has expired. */

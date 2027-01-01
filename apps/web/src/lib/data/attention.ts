@@ -9,6 +9,7 @@ import {
 
 import { listUnbilledMonths } from './bills';
 import { listDeliveriesForDate } from './deliveries';
+import { inGroups } from './in-groups';
 import { listAllMilkTypes } from './milk-types';
 import { listPendingPaymentClaims } from './payments';
 import { listSyncFailures } from './sync';
@@ -24,13 +25,17 @@ export type AttentionItem = {
 };
 
 async function customerNames(supabase: SupabaseServerClient, ids: string[]) {
-  if (ids.length === 0) return new Map<string, string>();
-  const { data, error } = await supabase
-    .from('customers')
-    .select('id, full_name')
-    .in('id', [...new Set(ids)]);
-  if (error) throw error;
-  return new Map((data ?? []).map((c) => [c.id, c.full_name]));
+  const groups = await Promise.all(
+    inGroups([...new Set(ids)]).map((group) =>
+      supabase.from('customers').select('id, full_name').in('id', group),
+    ),
+  );
+  return new Map(
+    groups.flatMap(({ data, error }) => {
+      if (error) throw error;
+      return (data ?? []).map((c): [string, string] => [c.id, c.full_name]);
+    }),
+  );
 }
 
 /** Inbox: payments customers say they made, and bills of finished months not generated

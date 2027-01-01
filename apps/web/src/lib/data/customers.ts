@@ -144,7 +144,7 @@ function toCustomerFields(values: CustomerFormValues) {
   };
 }
 
-/** Surfaced as a confirmation prompt rather than a hard block. */
+/** Flats can share a mobile number; the same name with it is the same customer entered twice. */
 export async function findActiveCustomersByMobileNumber(
   supabase: SupabaseServerClient,
   mobileNumber: string,

@@ -1,3 +1,4 @@
+import { safeNext } from '@shreeram/shared';
 import { redirect } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/server';
@@ -22,7 +23,7 @@ export default async function LoginPage({ searchParams }: PageProps) {
       .single();
 
     if (profile?.role === 'admin' && profile.is_active) {
-      redirect(next && next.startsWith('/') ? next : '/');
+      redirect(safeNext(next));
     }
 
     // Signed in, but not an authorized admin (a worker account, or a
@@ -71,7 +72,7 @@ export default async function LoginPage({ searchParams }: PageProps) {
             That account doesn&rsquo;t have admin access.
           </p>
         ) : null}
-        <LoginForm next={next && next.startsWith('/') ? next : '/'} />
+        <LoginForm next={safeNext(next)} />
       </div>
     </div>
   );

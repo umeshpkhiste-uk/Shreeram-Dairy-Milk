@@ -1,5 +1,6 @@
 'use server';
 
+import { safeNext } from '@shreeram/shared';
 import { redirect } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/server';
@@ -10,7 +11,7 @@ export async function signIn(
 ): Promise<{ error: string | null }> {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
-  const next = String(formData.get('next') ?? '/');
+  const next = safeNext(String(formData.get('next') ?? ''));
 
   if (!email || !password) {
     return { error: 'Enter your email and password.' };
@@ -23,7 +24,7 @@ export async function signIn(
     return { error: error.message };
   }
 
-  redirect(next.startsWith('/') ? next : '/');
+  redirect(next);
 }
 
 export async function signOut() {
