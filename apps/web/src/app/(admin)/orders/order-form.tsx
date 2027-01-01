@@ -313,8 +313,8 @@ export function OrderForm({
                 </output>
               </div>
             </div>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1 text-sm font-medium text-text">
+            <div className="flex items-end gap-3">
+              <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium text-text">
                 Quantity{picked ? ` (${picked.unit === 'kg' ? 'Kg or g' : 'L or ml'})` : ''}
                 <input
                   type="text"
@@ -326,9 +326,19 @@ export function OrderForm({
                     addPicked();
                   }}
                   placeholder="0"
-                  className={`w-32 tabular-nums ${INPUT_CLASS}`}
+                  className={`w-full tabular-nums ${INPUT_CLASS}`}
                 />
               </label>
+              <div className="flex flex-col gap-1 text-sm font-medium text-text">
+                Amount
+                <output className="w-32 rounded-md border border-border bg-surface-muted px-3 py-2 tabular-nums">
+                  {picked && pickedQuantity !== null
+                    ? formatPaiseAsRupees(lineAmountPaise(picked, pickedQuantity))
+                    : '—'}
+                </output>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
               {picked ? (
                 <div className="flex flex-wrap gap-2">
                   {QUICK_QUANTITIES[picked.unit].map(([base, label]) => (
@@ -344,14 +354,6 @@ export function OrderForm({
                   ))}
                 </div>
               ) : null}
-              <div className="flex flex-col gap-1 text-sm font-medium text-text">
-                Amount
-                <output className="w-32 rounded-md border border-border bg-surface-muted px-3 py-2 tabular-nums">
-                  {picked && pickedQuantity !== null
-                    ? formatPaiseAsRupees(lineAmountPaise(picked, pickedQuantity))
-                    : '—'}
-                </output>
-              </div>
               <InfoButton type="button" onClick={addPicked} className="ml-auto">
                 Add item
               </InfoButton>
