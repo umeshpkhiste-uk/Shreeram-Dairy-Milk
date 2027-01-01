@@ -23,7 +23,7 @@ jest.mock('@/lib/api/customers', () => ({
   applyDueProductChanges: jest.fn(),
 }));
 jest.mock('@/lib/api/milk-types', () => ({ listMilkTypes: jest.fn().mockResolvedValue([]) }));
-jest.mock('@/lib/api/sync-request', () => ({ getSyncRequestedAt: jest.fn() }));
+jest.mock('@/lib/api/sync-request', () => ({ getSyncRequestedAt: jest.fn(), reportSynced: jest.fn() }));
 jest.mock('@/lib/api/profile', () => ({ getOwnProfile: jest.fn() }));
 
 const submit = submitDeliveryEvent as jest.Mock;
@@ -77,6 +77,9 @@ beforeEach(async () => {
   (listCountedDays as jest.Mock).mockResolvedValue([]);
   submit.mockResolvedValue(APPLIED);
   (reportSyncFailure as jest.Mock).mockResolvedValue(undefined);
+  const request = jest.requireMock('@/lib/api/sync-request');
+  request.getSyncRequestedAt.mockResolvedValue(null);
+  request.reportSynced.mockResolvedValue(undefined);
 });
 
 describe('recordDelivery', () => {
@@ -392,6 +395,7 @@ describe('runSync', () => {
 
 it('follows each Sync now of the admin once, and again after a failed sync', async () => {
   const asked = jest.requireMock('@/lib/api/sync-request').getSyncRequestedAt as jest.Mock;
+  const reported = jest.requireMock('@/lib/api/sync-request').reportSynced as jest.Mock;
   const pulls = listCustomersForWorker as jest.Mock;
   await runSync();
   asked.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue('2027-01-02T03:30:00Z');
@@ -404,6 +408,8 @@ it('follows each Sync now of the admin once, and again after a failed sync', asy
   expect(pulls).toHaveBeenCalledTimes(3);
   await checkForUpdates();
   expect(pulls).toHaveBeenCalledTimes(3);
+  // The failed sync is not reported to the admin.
+  expect(reported.mock.calls).toEqual([[null], ['2027-01-02T03:30:00Z']]);
 });
 
 it('clearCustomerData removes the customers but keeps marks not sent yet', async () => {

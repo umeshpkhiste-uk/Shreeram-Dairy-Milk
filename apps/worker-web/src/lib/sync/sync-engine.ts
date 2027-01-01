@@ -14,7 +14,7 @@ import {
 } from '@/lib/api/deliveries';
 import { listMilkTypes } from '@/lib/api/milk-types';
 import { getOwnProfile } from '@/lib/api/profile';
-import { getSyncRequestedAt } from '@/lib/api/sync-request';
+import { getSyncRequestedAt, reportSynced } from '@/lib/api/sync-request';
 import { replaceCachedCustomers, replaceCachedMilkTypes, replaceCountedDays } from '@/lib/db/cache-repo';
 import {
   getLastSyncedAt,
@@ -144,9 +144,14 @@ async function syncOnce(): Promise<void> {
     }
 
     setState({ phase: 'syncing', lastError: null });
+    // Read before the pull: a "Sync now" pressed during it still needs another sync.
+    const requested = await getSyncRequestedAt().catch(() => null);
     await drainOutbox();
     await pullLatestData(userId);
     await setLastSyncedAt(new Date().toISOString());
+    if (requested) await setSyncRequestSeen(requested);
+    // Only for the admin's list: the sync itself is done.
+    await reportSynced(requested).catch(() => undefined);
     setState({ phase: 'idle' });
   } catch (error) {
     setState({ phase: 'idle', lastError: errorMessage(error) });
@@ -284,9 +289,8 @@ export async function checkForUpdates(): Promise<void> {
   const requested = await getSyncRequestedAt().catch(() => null);
   // Compared with the value followed before, never with this phone's clock, which can be wrong.
   if (!requested || requested === (await getSyncRequestSeen())) return syncIfStale(REFRESH_MS);
+  // Marks the request as seen once it succeeds; a failed sync is tried again on the next check.
   await runSync();
-  // A sync that failed is tried again on the next check.
-  if (state.phase === 'idle' && !state.lastError) await setSyncRequestSeen(requested);
 }
 
 let initialized = false;

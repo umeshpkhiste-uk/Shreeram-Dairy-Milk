@@ -1,13 +1,14 @@
 import Link from 'next/link';
 
-import { formatDateTime, todayInBusinessTimezone, whatsappNumber } from '@shreeram/shared';
+import { formatDateTime, phoneSynced, todayInBusinessTimezone, whatsappNumber } from '@shreeram/shared';
 
 import { DialogButton } from '@/components/dialog-button';
+import { LiveRefresh } from '@/components/live-refresh';
 import { Badge, buttonClass, EmptyState, PageHeader, Table } from '@/components/ui';
 import { listCustomers } from '@/lib/data/customers';
 import { listDayReport } from '@/lib/data/day-report';
 import { listReceivedRecords } from '@/lib/data/sync';
-import { listRoutes, listWorkers } from '@/lib/data/workers';
+import { getPhoneSyncs, listRoutes, listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
 import { createRouteAction, createWorkerAction } from './actions';
@@ -19,21 +20,25 @@ const HEAD_CLASS = 'bg-surface-muted text-xs font-medium uppercase text-text-sec
 
 export default async function WorkersPage() {
   const supabase = await createClient();
-  const [workers, routes, customers, report, records] = await Promise.all([
+  const [workers, routes, customers, report, records, phones] = await Promise.all([
     listWorkers(supabase),
     listRoutes(supabase),
     listCustomers(supabase, { status: 'active' }),
     listDayReport(supabase, todayInBusinessTimezone()),
     listReceivedRecords(supabase, 200),
+    getPhoneSyncs(supabase),
   ]);
+  const active = workers.filter((w) => w.isActive);
+  const isSynced = (workerId: string) => phoneSynced(phones.byWorker.get(workerId), phones.requestedAt);
   const withoutWorker = customers.filter((c) => !c.assigned_worker_id).length;
 
   return (
     <div className="flex flex-col gap-8">
+      <LiveRefresh />
       <section>
         <PageHeader
           title="Workers & Routes"
-          description={`${workers.filter((w) => w.isActive).length} active workers`}
+          description={`${active.length} active workers · ${active.filter((w) => isSynced(w.id)).length} of ${active.length} phones synced`}
           actions={
             <DialogButton label="Add worker" title="Add a worker">
               <p className="mb-4 text-sm text-text-secondary">
@@ -66,6 +71,7 @@ export default async function WorkersPage() {
                 <th className="w-40 px-3 py-3">Route</th>
                 <th className="px-3 py-3">Customers</th>
                 <th className="px-3 py-3">Today</th>
+                <th className="px-3 py-3">Phone</th>
                 <th className="px-3 py-3">Last record</th>
                 <th className="px-3 py-3"><span className="sr-only">Actions</span></th>
               </tr>
@@ -74,6 +80,7 @@ export default async function WorkersPage() {
               {workers.map((worker) => {
                 const assigned = customers.filter((c) => c.assigned_worker_id === worker.id).length;
                 const today = report.filter((r) => r.workerId === worker.id);
+                const phone = phones.byWorker.get(worker.id);
                 const last = records.find((r) => r.worker_id === worker.id);
                 return (
                   <tr key={worker.id}>
@@ -97,6 +104,17 @@ export default async function WorkersPage() {
                     </td>
                     <td className="px-3 py-3 text-text-secondary tabular-nums">
                       {today.filter((r) => r.delivery !== null).length} of {today.length} recorded
+                    </td>
+                    <td className="px-3 py-3">
+                      {worker.isActive ? (
+                        <Badge
+                          label={isSynced(worker.id) ? 'Synced' : 'Yet to sync'}
+                          tone={isSynced(worker.id) ? 'success' : 'warning'}
+                        />
+                      ) : null}
+                      <span className="block whitespace-nowrap text-text-secondary">
+                        {phone ? formatDateTime(phone.synced_at) : 'No sync yet'}
+                      </span>
                     </td>
                     <td className="px-3 py-3 text-text-secondary">
                       {last ? formatDateTime(last.server_received_at) : 'None lately'}

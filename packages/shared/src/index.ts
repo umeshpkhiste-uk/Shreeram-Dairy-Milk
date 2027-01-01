@@ -13,6 +13,7 @@ export * from './lib/date';
 export * from './lib/errors';
 export * from './lib/safe-next';
 export * from './lib/read-all';
+export * from './lib/phone-synced';
 export * from './lib/billing/check';
 export * from './lib/billing/status';
 export * from './lib/billing/whatsapp';

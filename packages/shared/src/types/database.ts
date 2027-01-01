@@ -87,6 +87,12 @@ export interface Database {
         }>;
         Relationships: [];
       };
+      worker_syncs: {
+        Row: { worker_id: string; synced_at: string; sync_request: string | null };
+        Insert: Record<string, never>; // written only by report_worker_sync
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       milk_types: {
         Row: {
           id: string;
@@ -587,6 +593,10 @@ export interface Database {
           amount_paise: number;
           delivery_id: string | null;
         }[];
+      };
+      report_worker_sync: {
+        Args: { p_request: string | null };
+        Returns: undefined;
       };
       admin_sync_now: {
         Args: Record<string, never>;

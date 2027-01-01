@@ -53,6 +53,25 @@ export async function listWorkers(supabase: SupabaseServerClient): Promise<Worke
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
 }
 
+export type PhoneSyncs = {
+  /** The last "Sync now" on the Dashboard. */
+  requestedAt: string | null;
+  byWorker: Map<string, Database['public']['Tables']['worker_syncs']['Row']>;
+};
+
+export async function getPhoneSyncs(supabase: SupabaseServerClient): Promise<PhoneSyncs> {
+  const [settings, syncs] = await Promise.all([
+    supabase.from('business_settings').select('worker_sync_requested_at').single(),
+    supabase.from('worker_syncs').select('*'),
+  ]);
+  if (settings.error) throw settings.error;
+  if (syncs.error) throw syncs.error;
+  return {
+    requestedAt: settings.data.worker_sync_requested_at,
+    byWorker: new Map(syncs.data.map((s) => [s.worker_id, s])),
+  };
+}
+
 export async function listRoutes(supabase: SupabaseServerClient): Promise<RouteRow[]> {
   const { data, error } = await supabase.from('routes').select('*').order('name');
   if (error) throw error;
