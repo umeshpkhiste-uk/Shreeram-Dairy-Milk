@@ -8,7 +8,7 @@ import { db, setProfile, type Profile } from '@/lib/db/db';
 import { recordDelivery } from '@/lib/db/deliveries-repo';
 import { supabase } from '@/lib/supabase/client';
 
-import { getEngineState, runSync, syncIfStale, syncNow } from './sync-engine';
+import { checkForUpdates, getEngineState, runSync, syncIfStale, syncNow } from './sync-engine';
 
 jest.mock('@/lib/supabase/client', () => ({ supabase: { auth: { getSession: jest.fn() } } }));
 jest.mock('@/lib/api/deliveries', () => ({
@@ -23,6 +23,7 @@ jest.mock('@/lib/api/customers', () => ({
   applyDueProductChanges: jest.fn(),
 }));
 jest.mock('@/lib/api/milk-types', () => ({ listMilkTypes: jest.fn().mockResolvedValue([]) }));
+jest.mock('@/lib/api/sync-request', () => ({ getSyncRequestedAt: jest.fn() }));
 jest.mock('@/lib/api/profile', () => ({ getOwnProfile: jest.fn() }));
 
 const submit = submitDeliveryEvent as jest.Mock;
@@ -387,6 +388,22 @@ describe('runSync', () => {
       { delivery_id: 'server-row', status: 'skipped', sync_status: 'conflict' },
     ]);
   });
+});
+
+it('follows each Sync now of the admin once, and again after a failed sync', async () => {
+  const asked = jest.requireMock('@/lib/api/sync-request').getSyncRequestedAt as jest.Mock;
+  const pulls = listCustomersForWorker as jest.Mock;
+  await runSync();
+  asked.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue('2027-01-02T03:30:00Z');
+  await checkForUpdates();
+  expect(pulls).toHaveBeenCalledTimes(1);
+
+  pulls.mockRejectedValueOnce(new Error('Failed to fetch'));
+  await checkForUpdates();
+  await checkForUpdates();
+  expect(pulls).toHaveBeenCalledTimes(3);
+  await checkForUpdates();
+  expect(pulls).toHaveBeenCalledTimes(3);
 });
 
 it('clearCustomerData removes the customers but keeps marks not sent yet', async () => {

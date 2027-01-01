@@ -82,7 +82,9 @@ export type OutboxItem = {
 
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 
-type MetaRow = { key: 'profile'; value: Profile } | { key: 'lastSyncedAt'; value: string };
+type MetaRow =
+  | { key: 'profile'; value: Profile }
+  | { key: 'lastSyncedAt' | 'syncRequestSeen'; value: string };
 
 class WorkerDb extends Dexie {
   cached_customers!: EntityTable<CachedCustomer, 'id'>;
@@ -132,4 +134,14 @@ export async function getLastSyncedAt(): Promise<string | null> {
 
 export async function setLastSyncedAt(value: string) {
   await db.sync_meta.put({ key: 'lastSyncedAt', value });
+}
+
+/** The admin's last "Sync now" this phone has already followed. */
+export async function getSyncRequestSeen(): Promise<string | null> {
+  const row = await db.sync_meta.get('syncRequestSeen');
+  return row?.key === 'syncRequestSeen' ? row.value : null;
+}
+
+export async function setSyncRequestSeen(value: string) {
+  await db.sync_meta.put({ key: 'syncRequestSeen', value });
 }

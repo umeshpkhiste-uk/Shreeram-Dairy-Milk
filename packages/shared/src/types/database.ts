@@ -291,6 +291,7 @@ export interface Database {
           currency_code: string;
           timezone: string;
           upi_id: string | null;
+          worker_sync_requested_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -586,6 +587,10 @@ export interface Database {
           amount_paise: number;
           delivery_id: string | null;
         }[];
+      };
+      admin_sync_now: {
+        Args: Record<string, never>;
+        Returns: number;
       };
       worker_order_customers: {
         Args: Record<string, never>;

@@ -22,6 +22,8 @@ why:
   and the status and default price that held on that day, read back from `audit_logs` (`_row_on`).
   A delivered day follows a quantity change that was entered after it was recorded. The bill shows
   one line per product, rate and daily quantity, with its dates once any of them changed.
+- **Sync now** on the admin Dashboard (`admin_sync_now`) runs the same count at once and sets
+  `business_settings.worker_sync_requested_at`; an open worker app looks for it every minute and syncs.
 - **One button: "Generate and send Bill".** `generate_bill` brings the bill up to today and
   finalizes it, then the browser opens WhatsApp with the bill as text and a link to it. It can be
   run again (e.g. on the 25th and at month end): same bill number, new numbers. Generating or

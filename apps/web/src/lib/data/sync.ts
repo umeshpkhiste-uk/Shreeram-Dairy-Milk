@@ -39,3 +39,10 @@ export async function listReceivedRecords(
   if (error) throw error;
   return data ?? [];
 }
+
+/** Counts this month's draft bills up to today and signals the workers' phones; returns the bills counted. */
+export async function syncNow(supabase: SupabaseServerClient): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_sync_now');
+  if (error) throw error;
+  return data;
+}

@@ -10,6 +10,7 @@ import {
 } from '@shreeram/shared';
 
 import { LiveRefresh } from '@/components/live-refresh';
+import { SyncButton } from '@/components/sync-button';
 import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
 import { listInboxItems, listNotificationItems, type AttentionItem } from '@/lib/data/attention';
 import { getBillingMonthTotals } from '@/lib/data/bills';
@@ -19,6 +20,7 @@ import { listAllMilkTypes } from '@/lib/data/milk-types';
 import { listWorkers } from '@/lib/data/workers';
 import { createClient } from '@/lib/supabase/server';
 
+import { syncNowAction } from './actions';
 import { DashboardDatePicker } from './dashboard-date-picker';
 
 type PageProps = { searchParams: Promise<{ date?: string }> };
@@ -76,7 +78,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       <PageHeader
         title="Dashboard"
         description={formatDateWithWeekday(date)}
-        actions={<DashboardDatePicker date={date} />}
+        actions={
+          <>
+            <DashboardDatePicker date={date} />
+            <SyncButton action={syncNowAction} />
+          </>
+        }
       />
 
       {attention.length > 0 ? (

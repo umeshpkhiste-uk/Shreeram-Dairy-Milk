@@ -14,8 +14,16 @@ import {
 } from '@/lib/api/deliveries';
 import { listMilkTypes } from '@/lib/api/milk-types';
 import { getOwnProfile } from '@/lib/api/profile';
+import { getSyncRequestedAt } from '@/lib/api/sync-request';
 import { replaceCachedCustomers, replaceCachedMilkTypes, replaceCountedDays } from '@/lib/db/cache-repo';
-import { getLastSyncedAt, getProfile, setLastSyncedAt, setProfile } from '@/lib/db/db';
+import {
+  getLastSyncedAt,
+  getProfile,
+  getSyncRequestSeen,
+  setLastSyncedAt,
+  setProfile,
+  setSyncRequestSeen,
+} from '@/lib/db/db';
 import {
   applyServerDeliveries,
   listLocalDeliveriesSince,
@@ -271,6 +279,16 @@ export async function syncIfStale(freshMs = FRESH_MS): Promise<void> {
   await runSync();
 }
 
+/** Once a minute while open: syncs when the admin pressed "Sync now", else only when old. */
+export async function checkForUpdates(): Promise<void> {
+  const requested = await getSyncRequestedAt().catch(() => null);
+  // Compared with the value followed before, never with this phone's clock, which can be wrong.
+  if (!requested || requested === (await getSyncRequestSeen())) return syncIfStale(REFRESH_MS);
+  await runSync();
+  // A sync that failed is tried again on the next check.
+  if (state.phase === 'idle' && !state.lastError) await setSyncRequestSeen(requested);
+}
+
 let initialized = false;
 
 /** Wires up the standard sync triggers — call once, near app startup. */
@@ -285,7 +303,7 @@ export function initSyncEngine() {
   });
   // Sends what is still waiting, and picks up the admin's changes, without a tap.
   setInterval(() => {
-    if (document.visibilityState === 'visible' && navigator.onLine) syncIfStale(REFRESH_MS);
+    if (document.visibilityState === 'visible' && navigator.onLine) checkForUpdates();
   }, 60_000);
   window.addEventListener('online', () => syncNow());
   window.addEventListener('offline', () => setState({ phase: 'offline' }));

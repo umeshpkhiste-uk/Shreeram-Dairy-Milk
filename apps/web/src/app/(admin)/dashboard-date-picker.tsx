@@ -11,7 +11,7 @@ export function DashboardDatePicker({ date }: { date: string }) {
   const today = todayInBusinessTimezone();
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 self-start">
       <input
         type="date"
         value={date}
