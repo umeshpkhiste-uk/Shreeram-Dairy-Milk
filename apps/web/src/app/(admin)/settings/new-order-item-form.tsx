@@ -26,7 +26,7 @@ export function NewOrderItemForm({
   }
 
   return (
-    <form action={formAction} className="flex flex-wrap items-end gap-3">
+    <form action={formAction} className="flex flex-wrap items-end gap-3 max-md:[&>label]:w-full">
       <label className="flex flex-col gap-1 text-sm font-medium text-text">
         Name
         <input

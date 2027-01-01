@@ -45,14 +45,14 @@ export default async function OrderPrintPage({ params }: PageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl p-6 max-md:p-0">
       <style dangerouslySetInnerHTML={{ __html: ORDER_RECEIPT_STYLE }} />
       <div className="no-print mb-4 flex justify-between">
         <BackButton fallbackHref="/orders" />
         <PrintButton />
       </div>
       <div
-        className="rounded-lg border border-border bg-white p-8"
+        className="rounded-lg border border-border bg-white p-8 max-md:overflow-x-auto max-md:p-4"
         // Built entirely from this app's own escaped, trusted renderer
         // (packages/shared/src/lib/pdf/order-receipt-template.ts) from data
         // this admin's own session can already read — not user-supplied markup.

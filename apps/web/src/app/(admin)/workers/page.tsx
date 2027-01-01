@@ -7,6 +7,7 @@ import { FILTER_FIELD_CLASS, ListTable, matches, readTableState } from '@/compon
 import { DialogButton } from '@/components/dialog-button';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
 import { LiveRefresh } from '@/components/live-refresh';
+import { RowToggle } from '@/components/row-toggle';
 import { Badge, buttonClass, EmptyState, PageHeader } from '@/components/ui';
 import { listCustomers } from '@/lib/data/customers';
 import { listDayReport } from '@/lib/data/day-report';
@@ -86,7 +87,7 @@ export default async function WorkersPage({ searchParams }: PageProps) {
               {withoutWorker} active {withoutWorker === 1 ? 'customer has' : 'customers have'} no worker, so no
               one sees their deliveries in the worker app.
             </p>
-            <Link href="/customers?worker=none" className={buttonClass('info')}>
+            <Link href="/customers?worker=none" className={`max-md:ml-auto ${buttonClass('info')}`}>
               Show them
             </Link>
           </div>
@@ -173,7 +174,7 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                 const last = records.find((r) => r.worker_id === worker.id);
                 return (
                   <tr key={worker.id}>
-                    <td className="px-2 py-2.5">
+                    <td className="px-2 py-2.5 max-md:col-span-full">
                       <span className="flex flex-wrap items-center gap-2 font-medium text-text">
                         {worker.fullName}
                         <Badge
@@ -183,18 +184,18 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                       </span>
                       <span className="text-text-secondary tabular-nums">{worker.phone ?? 'No phone number'}</span>
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td data-label="Route" className="px-2 py-2.5">
                       <WorkerRouteSelect worker={worker} routes={routes} />
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td data-label="Customers" className="px-2 py-2.5">
                       <Link href={`/customers?worker=${worker.id}`} className={`inline-block tabular-nums ${buttonClass('secondary')}`}>
                         {assigned}
                       </Link>
                     </td>
-                    <td className="px-2 py-2.5 text-text-secondary tabular-nums">
+                    <td data-label="Today" className="px-2 py-2.5 text-text-secondary tabular-nums">
                       {today.filter((r) => r.delivery !== null).length} of {today.length} recorded
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td className="px-2 py-2.5 max-md:order-2">
                       {worker.isActive ? (
                         <Badge
                           label={isSynced(worker.id) ? 'Synced' : 'Yet to sync'}
@@ -205,10 +206,10 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                         {phone ? formatDateTime(phone.synced_at) : 'No sync yet'}
                       </span>
                     </td>
-                    <td className="px-2 py-2.5 text-text-secondary">
+                    <td data-label="Last record" className="px-2 py-2.5 text-text-secondary">
                       {last ? formatDateTime(last.server_received_at) : 'None lately'}
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td data-label="" className="px-2 py-2.5">
                       <div className="flex justify-end gap-2">
                         {worker.phone ? (
                           <a
@@ -223,6 +224,7 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                         <WorkerActiveButton worker={worker} customers={assigned} />
                       </div>
                     </td>
+                    <RowToggle name={worker.fullName} />
                   </tr>
                 );
               })}
@@ -291,8 +293,8 @@ export default async function WorkersPage({ searchParams }: PageProps) {
                       {r.name}
                     </span>
                   </td>
-                  <td className="px-2 py-2.5 text-text-secondary">{r.description ?? '—'}</td>
-                  <td className="px-2 py-2.5 text-text-secondary">
+                  <td data-label="Description" className="px-2 py-2.5 text-text-secondary">{r.description ?? '—'}</td>
+                  <td data-label="Workers" className="px-2 py-2.5 text-text-secondary">
                     {workersOf(r.id).map((w) => w.fullName).join(', ') || 'No worker'}
                   </td>
                 </tr>

@@ -15,22 +15,22 @@ export function AdjustmentForm({
 
   return (
     <form action={formAction} className="flex flex-1 flex-wrap items-end gap-3">
-      <label className="flex flex-col gap-1 text-sm font-medium text-text">
+      <label className="flex flex-col max-md:w-full gap-1 text-sm font-medium text-text">
         Amount (₹, negative = discount)
         <input
           name="amountRupees"
           required
           placeholder="-10 or 25.50"
-          className="w-40 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+          className="w-full md:w-40 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-text">
+      <label className="flex flex-col max-md:w-full gap-1 text-sm font-medium text-text">
         Reason
         <input
           name="reason"
           required
           minLength={3}
-          className="w-64 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+          className="w-full md:w-64 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
         />
       </label>
       <PrimaryButton type="submit" disabled={pending} className="ml-auto">

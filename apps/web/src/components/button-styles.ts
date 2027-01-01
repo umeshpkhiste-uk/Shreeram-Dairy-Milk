@@ -18,5 +18,5 @@ const TONES = {
 export type ButtonTone = keyof typeof TONES;
 
 export function buttonClass(tone: ButtonTone) {
-  return `w-fit shrink-0 rounded-md border px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${TONES[tone]}`;
+  return `w-fit shrink-0 rounded-md border px-4 py-2 max-md:px-3.5 max-md:py-2.75 text-sm font-semibold transition disabled:opacity-60 ${TONES[tone]}`;
 }

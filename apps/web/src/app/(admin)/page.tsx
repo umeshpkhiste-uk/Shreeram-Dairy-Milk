@@ -9,7 +9,9 @@ import {
   todayInBusinessTimezone,
 } from '@shreeram/shared';
 
+import { Fold } from '@/components/fold';
 import { LiveRefresh } from '@/components/live-refresh';
+import { customerCount } from '@/components/data-table';
 import { SyncButton } from '@/components/sync-button';
 import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
 import { listInboxItems, listNotificationItems, type AttentionItem } from '@/lib/data/attention';
@@ -85,7 +87,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       />
 
       {attention.length > 0 ? (
-        <section className="mb-6">
+        <section className="mb-4 md:mb-6">
           <h2 className="mb-2 text-sm font-medium text-text-secondary">Needs your attention</h2>
           <ul className="flex flex-wrap gap-2">
             {attention.map((g) => (
@@ -100,7 +102,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         </section>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-6 lg:grid-cols-2">
         <Card className="lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -135,7 +137,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                 {delivered} of {report.length} delivered (a customer with two products counts as two) · estimated sales {formatPaiseAsRupees(salesPaise)}
               </p>
             </div>
-            <Link href={`/deliveries?date=${date}`} className={buttonClass('info')}>
+            <Link href={`/deliveries?date=${date}`} className={`max-md:ml-auto ${buttonClass('info')}`}>
               Open deliveries
             </Link>
           </div>
@@ -168,7 +170,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         </Card>
 
         <Card>
-          <h2 className="font-semibold text-text">Workers</h2>
+          <Fold title="Workers" note={`${delivered} of ${report.length}`}>
           <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
             {progress.map((w) => (
               <li key={w.name}>
@@ -189,10 +191,11 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               </li>
             ))}
           </ul>
+          </Fold>
         </Card>
 
         <Card>
-          <h2 className="font-semibold text-text">Quantity by product</h2>
+          <Fold title="Quantity by product">
           <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
             {quantityByProduct(report, milkTypes).map((p) => (
               <li key={p.id}>
@@ -208,10 +211,11 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               </li>
             ))}
           </ul>
+          </Fold>
         </Card>
 
         <Card>
-          <h2 className="font-semibold text-text">Billing, {formatBillingMonth(month)}</h2>
+          <Fold title={`Billing, ${formatBillingMonth(month)}`} note={`${formatPaiseAsRupees(billing.due_paise)} due`}>
           <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
             <Figure href="/billing" label="Customers billed" value={`${billing.billed_customers} of ${billing.customers}`} />
             <Figure href="/billing?sort=-total" label="Charged" value={formatPaiseAsRupees(billing.charges_paise)} />
@@ -223,10 +227,11 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               Open billing
             </Link>
           </div>
+          </Fold>
         </Card>
 
         <Card>
-          <h2 className="font-semibold text-text">Highest dues</h2>
+          <Fold title="Highest dues" note={customerCount(owing.total)}>
           {owing.rows.length === 0 ? (
             <p className="mt-3 text-sm text-text-secondary">No customer has an amount due.</p>
           ) : (
@@ -248,6 +253,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               </div>
             </>
           )}
+          </Fold>
         </Card>
       </div>
 

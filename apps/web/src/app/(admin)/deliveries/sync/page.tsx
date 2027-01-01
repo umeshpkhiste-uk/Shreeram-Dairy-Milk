@@ -85,11 +85,11 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
   const filtered = FILTERS.some((f) => params[f]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
+      <header className="flex items-start gap-3 md:gap-4">
         <BackButton fallbackHref="/deliveries" />
         <div>
-          <h1 className="text-2xl font-semibold text-text">Worker sync</h1>
+          <h1 className="text-xl md:text-2xl font-semibold text-text">Worker sync</h1>
           <p className="mt-1 text-sm text-text-secondary">
             What workers&rsquo; phones sent. A record that is still only on a phone shows here after
             that phone syncs.
@@ -243,7 +243,7 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
             const kind = kindOf(r);
             return (
               <tr key={r.id} className="hover:bg-surface-muted">
-                <td className="px-2 py-2.5">
+                <td className="px-2 py-2.5 max-md:order-1">
                   <Link
                     href={`/deliveries/${r.customer_id}?month=${date.slice(0, 7)}-01&day=${date}`}
                     className={`inline-block ${buttonClass('secondary')}`}
@@ -252,14 +252,14 @@ export default async function WorkerSyncPage({ searchParams }: { searchParams: P
                   </Link>
                 </td>
                 <td className="px-2 py-2.5 font-medium text-text">{customerName.get(r.customer_id) ?? 'Customer'}</td>
-                <td className="px-2 py-2.5 text-text-secondary">{product?.name ?? 'Product'}</td>
-                <td className="px-2 py-2.5 text-text">
+                <td data-label="Product" className="px-2 py-2.5 text-text-secondary">{product?.name ?? 'Product'}</td>
+                <td data-label="Record" className="px-2 py-2.5 text-text">
                   {STATUS_LABEL[String(r.payload.status)] ?? String(r.payload.status)}{' '}
                   {formatQuantity(Number(r.payload.delivered_quantity_ml), product?.unit)}
                   {r.event_type === 'corrected' ? ' (correction)' : ''}
                 </td>
-                <td className="px-2 py-2.5 text-text-secondary">{workerName.get(r.worker_id) ?? 'Worker'}</td>
-                <td className="px-2 py-2.5 text-text-secondary">
+                <td data-label="Worker" className="px-2 py-2.5 text-text-secondary">{workerName.get(r.worker_id) ?? 'Worker'}</td>
+                <td className="px-2 py-2.5 text-text-secondary max-md:order-11 max-md:col-span-full">
                   {formatDateTime(r.server_received_at)}{' '}
                   {kind === 'conflict' ? (
                     <Badge label="Conflict" tone="danger" />

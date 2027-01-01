@@ -19,6 +19,7 @@ import {
   Totals,
 } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
+import { RowToggle } from '@/components/row-toggle';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
 import { getPaymentTotals, listPaymentPage, PAYMENT_SORT_COLUMNS } from '@/lib/data/payments';
 import { createClient } from '@/lib/supabase/server';
@@ -108,7 +109,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
             {total === 1 ? 'payment' : 'payments'}
             {filtered ? ' found' : ''}
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 max-md:w-full max-md:[&>select]:flex-1">
             <select
               name="status"
               aria-label="Received or undone"
@@ -178,17 +179,17 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
         >
           {rows.map((p) => (
             <tr key={p.id} className="hover:bg-surface-muted">
-              <td className="px-2 py-2.5 text-text-secondary tabular-nums">{formatDate(p.payment_date)}</td>
+              <td className="px-2 py-2.5 text-text-secondary tabular-nums max-md:order-3">{formatDate(p.payment_date)}</td>
               <td className="px-2 py-2.5">
                 <Link href={`/customers/${p.customer_id}`} className={`inline-block max-w-full ${buttonClass('secondary')}`}>
                   {p.full_name}
                 </Link>
               </td>
-              <td className="px-2 py-2.5 text-text-secondary">
+              <td data-label="Method" className="px-2 py-2.5 text-text-secondary">
                 {PAYMENT_METHOD_OPTIONS.find((m) => m.value === p.method)?.label ?? p.method}
               </td>
-              <td className="px-2 py-2.5 break-words text-text-secondary">{p.transaction_reference ?? '—'}</td>
-              <td className="px-2 py-2.5 font-semibold text-text tabular-nums">
+              <td data-label="Reference" className="px-2 py-2.5 break-words text-text-secondary">{p.transaction_reference ?? '—'}</td>
+              <td className="px-2 py-2.5 font-semibold text-text tabular-nums max-md:order-1 max-md:text-right">
                 {formatPaiseAsRupees(p.amount_paise)}
                 {p.undone ? (
                   <span className="mt-1 block font-normal">
@@ -196,8 +197,8 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
                   </span>
                 ) : null}
               </td>
-              <td className="px-2 py-2.5 break-words text-text-secondary">{p.bill_number}</td>
-              <td className="px-2 py-2.5">
+              <td data-label="Bill" className="px-2 py-2.5 break-words text-text-secondary">{p.bill_number}</td>
+              <td data-label="" className="px-2 py-2.5">
                 <div className="flex justify-end gap-2">
                   <Link href={`/billing/${p.bill_id}`} className={buttonClass('info')}>
                     View
@@ -205,6 +206,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
                   <DeleteBillButton billId={p.bill_id} billNumber={p.bill_number} />
                 </div>
               </td>
+              <RowToggle name={`the payment of ${p.full_name}`} />
             </tr>
           ))}
         </ListTable>

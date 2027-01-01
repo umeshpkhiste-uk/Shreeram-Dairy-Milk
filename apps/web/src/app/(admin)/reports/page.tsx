@@ -19,6 +19,7 @@ import {
   Totals,
 } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
+import { RowToggle } from '@/components/row-toggle';
 import { buttonClass, PageHeader, Table } from '@/components/ui';
 import { getBillingMonthTotals, listBillsForMonth } from '@/lib/data/bills';
 import { listCustomers } from '@/lib/data/customers';
@@ -149,14 +150,14 @@ export default async function ReportsPage({ searchParams }: PageProps) {
           {rows.map((r) => (
             <tr key={r.billId} className="hover:bg-surface-muted">
               <td className="px-2 py-2.5 font-medium text-text">{r.customerName}</td>
-              <td className="px-2 py-2.5 break-words text-text-secondary">{r.billNumber}</td>
-              <td className="px-2 py-2.5 tabular-nums">{formatPaiseAsRupees(r.previousPaise)}</td>
-              <td className="px-2 py-2.5 tabular-nums">{formatPaiseAsRupees(r.billedPaise)}</td>
-              <td className="px-2 py-2.5 tabular-nums">{formatPaiseAsRupees(r.paidPaise)}</td>
-              <td className={`px-2 py-2.5 tabular-nums ${r.outstandingPaise > 0 ? 'font-semibold text-danger' : ''}`}>
+              <td className="px-2 py-2.5 break-words text-text-secondary max-md:order-2">{r.billNumber}</td>
+              <td data-label="Previous" className="px-2 py-2.5 tabular-nums">{formatPaiseAsRupees(r.previousPaise)}</td>
+              <td data-label="Billed" className="px-2 py-2.5 tabular-nums">{formatPaiseAsRupees(r.billedPaise)}</td>
+              <td data-label="Paid" className="px-2 py-2.5 tabular-nums">{formatPaiseAsRupees(r.paidPaise)}</td>
+              <td className={`px-2 py-2.5 tabular-nums max-md:order-1 max-md:text-right ${r.outstandingPaise > 0 ? 'font-semibold text-danger' : ''}`}>
                 {formatPaiseAsRupees(r.outstandingPaise)}
               </td>
-              <td className="px-2 py-2.5">
+              <td data-label="" className="px-2 py-2.5">
                 <div className="flex justify-end gap-2">
                   <Link href={`/billing/${r.billId}`} className={buttonClass('info')}>
                     View
@@ -164,6 +165,7 @@ export default async function ReportsPage({ searchParams }: PageProps) {
                   <DeleteBillButton billId={r.billId} billNumber={r.billNumber} />
                 </div>
               </td>
+              <RowToggle name={r.customerName} />
             </tr>
           ))}
         </ListTable>
@@ -186,9 +188,9 @@ export default async function ReportsPage({ searchParams }: PageProps) {
           {recentMonths.map((m, i) => (
             <tr key={m}>
               <td className="px-4 py-3 font-medium text-text">{formatBillingMonth(m)}</td>
-              <td className="px-4 py-3 text-text-secondary tabular-nums">{recentTotals[i].billed_customers}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{formatPaiseAsRupees(recentTotals[i].charges_paise)}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{formatPaiseAsRupees(recentTotals[i].paid_paise)}</td>
+              <td data-label="Customers billed" className="px-4 py-3 text-text-secondary tabular-nums">{recentTotals[i].billed_customers}</td>
+              <td data-label="Billed" className="px-4 py-3 text-right tabular-nums">{formatPaiseAsRupees(recentTotals[i].charges_paise)}</td>
+              <td data-label="Paid on these bills" className="px-4 py-3 text-right tabular-nums">{formatPaiseAsRupees(recentTotals[i].paid_paise)}</td>
               <td className="px-4 py-3 text-right">
                 {m === month ? (
                   <span className="text-text-secondary">Shown above</span>

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Icon } from './icon';
+import { FiltersToggle } from './row-toggle';
 import { buttonClass } from './ui';
 
 /** Paging, sorting and filter boxes for a list whose state lives in the page's address. */
@@ -74,7 +75,10 @@ export type Column = {
   hideLabel?: boolean;
 };
 
-/** A list's table, with a filter under each heading. Goes inside the list's FilterForm. */
+/**
+ * A list's table, with a filter under each heading. Goes inside the list's FilterForm.
+ * On a phone its rows are cards: see "Lists on a phone" in globals.css.
+ */
 export function ListTable({
   table,
   columns,
@@ -90,7 +94,7 @@ export function ListTable({
   return (
     // relative: keeps the hidden labels inside the scrolling area.
     <div className="relative overflow-x-auto border-y border-border">
-      <table className="w-full min-w-[56rem] table-fixed text-left text-sm">
+      <table className="list-table w-full min-w-[56rem] table-fixed text-left text-sm">
         <colgroup>
           {columns.map((c) => (
             <col key={c.label} style={{ width: `${c.width}%` }} />
@@ -108,12 +112,13 @@ export function ListTable({
               ),
             )}
           </tr>
-          <tr className="border-b border-border">
+          <tr className="list-filters border-b border-border">
             {columns.map((c) => (
-              <td key={c.label} className="px-2 pt-1 pb-3">
+              <td key={c.label} data-label={c.label} className="px-2 pt-1 pb-3">
                 {c.filter}
               </td>
             ))}
+            <FiltersToggle />
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -165,7 +170,7 @@ export const customerCount = (n: number) => (n === 1 ? '1 customer' : `${n} cust
 /** The figures above a list. */
 export function Totals({ items }: { items: { label: string; value: string; note?: string }[] }) {
   return (
-    <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm md:grid-cols-4">
+    <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-surface p-4 md:mb-6 md:gap-x-6 md:gap-y-4 md:p-5 shadow-sm md:grid-cols-4">
       {items.map(({ label, value, note }) => (
         <div key={label}>
           <dt className="text-sm text-text-secondary">{label}</dt>
@@ -238,8 +243,8 @@ export function TableFooter({
         </select>
         per page
       </label>
-      <nav aria-label="Pages" className="flex flex-wrap items-center gap-3 tabular-nums">
-        <span>
+      <nav aria-label="Pages" className="flex flex-wrap items-center gap-3 tabular-nums max-md:w-full max-md:justify-between">
+        <span className="max-md:hidden">
           {total === 0 ? '0' : `${(page - 1) * perPage + 1}–${Math.min(page * perPage, total)}`} of {total}
         </span>
         <PageLink href={page > 1 ? href({ page: String(page - 1) }) : null}>Previous</PageLink>

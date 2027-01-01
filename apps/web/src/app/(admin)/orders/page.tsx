@@ -34,11 +34,11 @@ export default async function OrdersPage({ searchParams }: PageProps) {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-2 md:gap-6">
       <PageHeader
         back
         title="New Order"
-        description="One-time orders for items outside the daily milk subscription — paneer, ghee, dahi, and the rest of the price list. These aren't added to the customer's monthly bill; the assigned worker sees them as a delivery reminder."
+        description="One-time items such as paneer, ghee and dahi. They are not added to the monthly bill; the worker sees them as a delivery reminder."
       />
 
       {customers.length === 0 ? (
@@ -68,11 +68,11 @@ export default async function OrdersPage({ searchParams }: PageProps) {
         />
       )}
 
-      <Card>
+      <Card className="max-md:mt-2">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-lg font-semibold text-text">Recent orders</h2>
           {orders.length > 0 ? (
-            <FilterForm className="flex flex-wrap items-start gap-3">
+            <FilterForm className="flex flex-wrap items-start gap-3 max-md:w-full max-md:[&>label]:flex-1">
               <label className="flex flex-col gap-1 text-sm font-medium text-text">
                 Status
                 <select
@@ -92,7 +92,7 @@ export default async function OrdersPage({ searchParams }: PageProps) {
                   name="search"
                   defaultValue={search}
                   placeholder="Customer name"
-                  className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+                  className="min-w-0 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
                 />
               </label>
             </FilterForm>
@@ -110,8 +110,8 @@ export default async function OrdersPage({ searchParams }: PageProps) {
               const paid = order.payment_status === 'paid';
               return (
                 <li key={order.id} className="py-4 last:pb-0">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
+                  <div className="flex items-start justify-between gap-2 md:flex-wrap">
+                    <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium text-text">
                         {customerName}
                         <Badge

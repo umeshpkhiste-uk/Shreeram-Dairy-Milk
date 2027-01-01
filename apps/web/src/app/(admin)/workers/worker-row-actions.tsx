@@ -26,7 +26,7 @@ export function WorkerRouteSelect({ worker, routes }: { worker: WorkerSummary; r
             if (result.error) select.value = worker.route?.id ?? '';
           });
         }}
-        className="w-full rounded-md border border-border bg-surface px-2 py-2 text-sm text-text outline-none focus:border-primary"
+        className="w-full rounded-md max-md:w-44 border border-border bg-surface px-2 py-2 text-sm text-text outline-none focus:border-primary"
       >
         <option value="">No route</option>
         {routes.map((r) => (

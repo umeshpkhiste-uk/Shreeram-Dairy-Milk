@@ -104,7 +104,7 @@ export function GenerateAllCard({
   if (drafts === 0 && !progress && !result) return null;
 
   return (
-    <Card className="mb-6 flex flex-col gap-4">
+    <Card className="mb-4 flex flex-col gap-4 md:mb-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-semibold text-text">
@@ -119,6 +119,7 @@ export function GenerateAllCard({
         {drafts > 0 ? (
           <PrimaryButton
             type="button"
+            className="max-md:ml-auto"
             disabled={progress !== null || count === 0}
             onClick={() => dialogRef.current?.showModal()}
           >
@@ -161,8 +162,8 @@ export function GenerateAllCard({
               <ErrorText message={confirmError} />
             </div>
           ) : null}
-          <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-border">
-            <table className="w-full min-w-[52rem] text-left text-sm">
+          <div className="mt-3 max-h-96 overflow-auto max-md:max-h-[70dvh] rounded-lg border border-border">
+            <table className="list-table w-full min-w-[52rem] text-left text-sm">
               <thead className="bg-surface-muted text-xs font-medium text-text-secondary uppercase">
                 <tr>
                   <th className="px-3 py-2">Customer</th>
@@ -177,23 +178,26 @@ export function GenerateAllCard({
               </thead>
               <tbody className="divide-y divide-border">
                 {toCheck.map((b) => (
-                  <tr key={b.bill_id}>
+                  <tr key={b.bill_id} className="list-card-flex">
                     <td className="px-3 py-2 font-medium text-text">{b.full_name}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2 max-md:order-2 max-md:basis-full">
                       <div className="flex flex-wrap gap-1">
                         {billCheckReasons(b).map((reason) => (
                           <Badge key={reason} label={reason} tone="warning" />
                         ))}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right text-text-secondary tabular-nums">
+                    <td
+                      data-label={`Normal ${monthOver ? 'month' : 'so far'}`}
+                      className="px-3 py-2 text-right text-text-secondary tabular-nums"
+                    >
                       {formatPaiseAsRupees(b.normal_paise)}
                     </td>
-                    <td className="px-3 py-2 text-right text-text tabular-nums">
+                    <td className="px-3 py-2 list-card-amount text-right text-text tabular-nums max-md:order-1 max-md:font-semibold">
                       {formatPaiseAsRupees(b.charges_paise)}
                     </td>
-                    <td className="px-3 py-2">
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-text">
+                    <td className="px-3 py-2 max-md:order-11 max-md:shrink-0 max-md:grow">
+                      <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-text max-md:min-h-11">
                         <input
                           type="checkbox"
                           aria-label={`Leave out ${b.full_name}`}
@@ -211,7 +215,7 @@ export function GenerateAllCard({
                         Leave out
                       </label>
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-right max-md:order-12">
                       <div className="flex justify-end gap-2">
                         <Link
                           href={`/billing/${b.bill_id}`}

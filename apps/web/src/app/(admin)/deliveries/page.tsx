@@ -17,6 +17,8 @@ import {
   TableFooter,
 } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
+import { Fold } from '@/components/fold';
+import { RowToggle } from '@/components/row-toggle';
 import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
 import { DAY_STATUSES, listDayReport, quantityByProduct } from '@/lib/data/day-report';
 import { listAllMilkTypes } from '@/lib/data/milk-types';
@@ -91,7 +93,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
         }
       />
 
-      <nav aria-label="Deliveries by status" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <nav aria-label="Deliveries by status" className="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:grid-cols-5 md:gap-3">
         {DAY_STATUSES.map(({ key, label, bar }) => {
           const current = params.status === key;
           return (
@@ -100,7 +102,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
               key={key}
               href={table.href({ date, status: current ? undefined : key })}
               aria-current={current || undefined}
-              className={`rounded-lg border bg-surface p-4 shadow-sm transition hover:bg-surface-muted ${
+              className={`rounded-lg border bg-surface p-4 shadow-sm transition max-md:flex max-md:items-center max-md:justify-between max-md:gap-2 max-md:p-3 max-md:last:col-span-2 hover:bg-surface-muted ${
                 current ? 'border-primary ring-1 ring-primary' : 'border-border'
               }`}
             >
@@ -108,7 +110,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
                 <span className={`h-2.5 w-2.5 rounded-full ${bar}`} />
                 {label}
               </span>
-              <span className="mt-1 block text-xl font-semibold text-text tabular-nums">
+              <span className="block text-xl font-semibold md:mt-1 text-text tabular-nums">
                 {chosen.filter((r) => r.status === key).length}
               </span>
             </a>
@@ -117,8 +119,8 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
       </nav>
 
       {products.length > 0 ? (
-        <Card className="mb-6">
-          <h2 className="font-semibold text-text">Quantity to carry</h2>
+        <Card className="mb-4 md:mb-6">
+          <Fold title="Quantity to carry">
           <p className="mt-1 text-sm text-text-secondary">
             Choose a worker or route below to see what they need to load. Customers who said not to
             deliver are left out.
@@ -133,6 +135,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
               </div>
             ))}
           </dl>
+          </Fold>
         </Card>
       ) : null}
 
@@ -145,7 +148,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
             {total === 1 ? 'delivery' : 'deliveries'}
             {filtered ? ' found' : ''}
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3 max-md:w-full max-md:[&>select]:min-w-0 max-md:[&>select]:flex-1">
             {filtered ? <ClearFiltersButton keep={['per', 'date']} /> : null}
             <select
               name="routeId"
@@ -262,23 +265,24 @@ export default async function DeliveriesPage({ searchParams }: PageProps) {
                     {row.customer.full_name}
                   </Link>
                 </td>
-                <td className="px-2 py-2.5 text-text-secondary">{row.customer.locality ?? '—'}</td>
-                <td className="px-2 py-2.5 text-text-secondary">{product?.name ?? 'Product'}</td>
-                <td className="px-2 py-2.5 text-text tabular-nums">
+                <td className="px-2 py-2.5 text-text-secondary max-md:order-4">{row.customer.locality ?? '—'}</td>
+                <td className="px-2 py-2.5 text-text-secondary max-md:order-2">{product?.name ?? 'Product'}</td>
+                <td className="px-2 py-2.5 text-text tabular-nums max-md:order-3 max-md:text-right">
                   {formatQuantity(row.status === 'planned' ? row.quantity : row.deliveredQuantity, product?.unit)}
-                  {row.status !== 'planned' ? null : <span className="block text-text-secondary">planned</span>}
+                  {row.status !== 'planned' ? null : <span className="block text-text-secondary max-md:hidden">planned</span>}
                 </td>
-                <td className="px-2 py-2.5 text-text-secondary">
+                <td data-label="Worker" className="px-2 py-2.5 text-text-secondary">
                   {row.workerId ? (
                     (workerById.get(row.workerId)?.fullName ?? 'Unknown worker')
                   ) : (
                     <Badge label="Not assigned" tone="warning" />
                   )}
                 </td>
-                <td className="px-2 py-2.5">
+                <td className="px-2 py-2.5 max-md:order-1 max-md:text-right">
                   <Badge label={status.label} tone={status.tone} />
                 </td>
-                <td className="px-2 py-2.5 break-words text-text-secondary">{row.delivery?.reason ?? '—'}</td>
+                <td data-label="Note" className="px-2 py-2.5 break-words text-text-secondary">{row.delivery?.reason ?? '—'}</td>
+                <RowToggle name={row.customer.full_name} />
               </tr>
             );
           })}

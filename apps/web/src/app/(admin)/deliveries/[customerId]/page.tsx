@@ -26,6 +26,7 @@ import {
 
 import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
+import { Fold } from '@/components/fold';
 import {
   Badge,
   buttonClass,
@@ -188,21 +189,21 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
     !!day && !selectedEntries.some((e) => e.status === 'completed' || e.status === 'partial');
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
+      <header className="flex flex-wrap items-start gap-3 md:gap-4">
         <BackButton fallbackHref="/deliveries" />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold text-text">{customer.full_name}</h1>
+        <div className="min-w-0 flex-1 max-md:basis-[calc(100%-4rem)]">
+          <h1 className="text-xl md:text-2xl font-semibold text-text">{customer.full_name}</h1>
           <p className="mt-1 text-sm text-text-secondary">
             {customer.address} · {customer.mobile_number}
           </p>
         </div>
-        <Link href={`/customers/${customerId}`} className={buttonClass('info')}>
+        <Link href={`/customers/${customerId}`} className={`max-md:ml-auto ${buttonClass('info')}`}>
           Open customer
         </Link>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <Card>
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-3 flex items-center justify-between">
@@ -343,8 +344,9 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
             </div>
           ))}
 
-          <section className="mb-4 flex flex-col gap-3 border-t border-border pt-4">
-            <h3 className="font-semibold text-text">Alternate days delivery</h3>
+          <section className="mb-4 border-t border-border pt-4">
+            <Fold title="Alternate days delivery" defaultOpen={alternateItems.length > 0}>
+            <div className="flex flex-col gap-3 md:mt-3">
             {alternateItems.map(({ milkTypeId }) => {
               const plan = planByItem.get(milkTypeId)!;
               return (
@@ -394,6 +396,8 @@ export default async function CustomerDeliveryCalendarPage({ params, searchParam
                 </div>
               </ActionForm>
             ) : null}
+            </div>
+            </Fold>
           </section>
 
           {markedSkipped ? (

@@ -13,7 +13,7 @@ const SearchIcon = (
   </Icon>
 );
 
-const ICONS: Record<string, ReactNode> = {
+export const ICONS: Record<string, ReactNode> = {
   Inbox: (
     <Icon>
       <path d="M22 12h-6l-2 3h-4l-2-3H2" />
@@ -93,7 +93,7 @@ const ICONS: Record<string, ReactNode> = {
   ),
 };
 
-type Counts = { inbox: number; notifications: number };
+export type Counts = { inbox: number; notifications: number };
 type NavLink = { href: string; label: string; count?: keyof Counts };
 
 const SECTIONS: { heading?: string; links: NavLink[] }[] = [
@@ -123,7 +123,7 @@ const ROW_CLASSES =
   'group relative flex items-center rounded-lg text-sm font-medium transition-colors duration-150';
 
 /** Re-read on every navigation, so finishing something drops its badge. */
-function useCounts(pathname: string): Counts | null {
+export function useCounts(pathname: string): Counts | null {
   const [counts, setCounts] = useState<Counts | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -150,9 +150,16 @@ function useCounts(pathname: string): Counts | null {
  * just expands the sidebar (per owner request, so the admin can see labels
  * before navigating), it never navigates straight from the collapsed state.
  */
-export function AdminNav({ collapsed, onExpand }: { collapsed: boolean; onExpand: () => void }) {
+export function AdminNav({
+  collapsed,
+  counts,
+  onExpand,
+}: {
+  collapsed: boolean;
+  counts: Counts | null;
+  onExpand: () => void;
+}) {
   const pathname = usePathname();
-  const counts = useCounts(pathname);
   const [search, setSearch] = useState('');
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
 
@@ -214,7 +221,7 @@ export function AdminNav({ collapsed, onExpand }: { collapsed: boolean; onExpand
 
       <nav
         aria-label="Admin"
-        className={`flex min-h-0 flex-col gap-3 overflow-x-hidden short:gap-2 md:overflow-y-auto ${
+        className={`flex min-h-0 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain short:gap-2 ${
           collapsed ? '-mx-2 px-2 [scrollbar-width:none]' : '-mx-4 px-4 [scrollbar-width:thin]'
         }`}
       >
@@ -260,7 +267,7 @@ export function AdminNav({ collapsed, onExpand }: { collapsed: boolean; onExpand
                   key={link.href}
                   href={link.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`${ROW_CLASSES} gap-3 px-3 py-2 short:py-1.5 shorter:py-1 ${tone}`}
+                  className={`${ROW_CLASSES} gap-3 px-3 py-2 max-md:py-3 short:py-1.5 shorter:py-1 ${tone}`}
                 >
                   {marker}
                   {ICONS[link.label]}

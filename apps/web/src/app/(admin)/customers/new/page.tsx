@@ -18,7 +18,7 @@ export default async function NewCustomerPage() {
 
   return (
     <div>
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3 max-md:mb-4 max-md:items-center md:gap-4 max-md:[&>div]:mb-0">
         <BackButton fallbackHref="/customers" />
         <PageHeader title="Add customer" />
       </div>

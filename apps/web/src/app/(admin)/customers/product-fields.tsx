@@ -32,7 +32,7 @@ export function ProductFields({
       <div className="flex flex-col gap-3">
         {rows.map(({ key, product }, index) => (
           <div key={key} className="flex flex-wrap items-end gap-3">
-            <label className={labelClass}>
+            <label className={`max-md:basis-full ${labelClass}`}>
               Product type
               <select
                 name="milkTypeId"

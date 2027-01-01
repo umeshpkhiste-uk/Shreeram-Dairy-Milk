@@ -40,7 +40,7 @@ export function BackButton({ fallbackHref = '/' }: { fallbackHref?: string }) {
 
   return (
     <SecondaryButton type="button" onClick={goBack}>
-      ← Back
+      ←<span className="max-md:sr-only"> Back</span>
     </SecondaryButton>
   );
 }

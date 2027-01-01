@@ -58,7 +58,7 @@ export function AttentionList({
           aria-label="Search"
           defaultValue={params.name}
           placeholder="Search name or bill"
-          className="w-52 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+          className="w-full rounded-md md:w-52 border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
         />
       </div>
       {rows.length === 0 ? (

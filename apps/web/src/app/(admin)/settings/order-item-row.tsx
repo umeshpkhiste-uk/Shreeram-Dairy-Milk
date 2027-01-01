@@ -5,6 +5,7 @@ import { useActionState, useRef } from 'react';
 import { formatPaiseAsRupees } from '@shreeram/shared';
 
 import { ActionForm } from '@/components/action-form';
+import { RowToggle } from '@/components/row-toggle';
 import { Badge, DangerButton, ErrorText, PrimaryButton, SecondaryButton, WarningButton } from '@/components/ui';
 import type { ProductRow } from '@/lib/data/products';
 
@@ -35,7 +36,7 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
           <Badge label={product.is_active ? 'Active' : 'Inactive'} tone={product.is_active ? 'success' : 'neutral'} />
         </div>
       </td>
-      <td className="px-4 py-3">
+      <td data-label="Marathi name" className="px-4 py-3">
         <input
           readOnly
           lang="mr"
@@ -44,8 +45,8 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
           className="w-32 cursor-default rounded-md border border-border bg-surface-muted px-3 py-2 text-sm text-text outline-none"
         />
       </td>
-      <td className="px-4 py-3">
-        <form action={priceAction} className="flex items-center gap-2">
+      <td className="px-4 py-3 max-md:order-10 max-md:col-span-full">
+        <form action={priceAction} className="flex items-center gap-2 max-md:gap-1 max-md:[&>button]:ml-auto">
           <span className="text-text-secondary">₹</span>
           <input
             // Remounts with the new price once it is saved.
@@ -55,7 +56,7 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
             inputMode="decimal"
             aria-label={`Price of ${product.name} per ${unitLabel}`}
             defaultValue={formatPaiseAsRupees(product.price_paise).replace('₹', '')}
-            className="w-24 rounded-md border border-border bg-surface px-3 py-2 text-right text-sm text-text outline-none focus:border-primary"
+            className="w-20 rounded-md md:w-24 border border-border bg-surface px-3 py-2 text-right text-sm text-text outline-none focus:border-primary"
           />
           <span className="w-6 text-text-secondary">/{unitLabel}</span>
           <PrimaryButton type="submit" disabled={pricePending}>
@@ -64,7 +65,7 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
         </form>
         {priceState.error ? <ErrorText message={priceState.error} /> : null}
       </td>
-      <td className="px-4 py-3">
+      <td data-label="" className="px-4 py-3">
         <div className="flex justify-end gap-2">
           <ActionForm action={setOrderItemActiveAction.bind(null, product.id, !product.is_active)}>
             <WarningButton type="submit">{product.is_active ? 'Turn off' : 'Turn on'}</WarningButton>
@@ -96,6 +97,7 @@ export function OrderItemRow({ product }: { product: ProductRow }) {
           </form>
         </dialog>
       </td>
+      <RowToggle name={product.name} />
     </tr>
   );
 }

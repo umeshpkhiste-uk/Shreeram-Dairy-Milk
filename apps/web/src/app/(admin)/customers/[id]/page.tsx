@@ -22,6 +22,7 @@ import {
 
 import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
+import { Fold } from '@/components/fold';
 import { Badge, buttonClass, Card, EmptyState, PrimaryButton, Table, WarningButton } from '@/components/ui';
 import { listBillsForCustomer } from '@/lib/data/bills';
 import { listRatesForCustomer } from '@/lib/data/customer-rates';
@@ -119,11 +120,11 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
   const worker = workers.find((w) => w.id === customer.assigned_worker_id);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
+      <header className="flex flex-wrap items-start gap-3 md:gap-4">
         <BackButton fallbackHref="/customers" />
         <div className="min-w-0 flex-1">
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold text-text">
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl md:text-2xl font-semibold text-text">
             {customer.full_name}
             <Badge label={active ? 'Active' : 'Inactive'} tone={active ? 'success' : 'neutral'} />
           </h1>
@@ -131,7 +132,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
             {[customer.mobile_number, customer.locality].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-md:w-full max-md:justify-end">
           <a
             href={`https://wa.me/${whatsappNumber(customer.mobile_number)}`}
             target="_blank"
@@ -155,7 +156,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
         </div>
       </header>
 
-      <nav aria-label="Customer" className="flex gap-1 overflow-x-auto border-b border-border">
+      <nav aria-label="Customer" className="grid grid-cols-3 border-b border-border md:flex md:gap-1 md:overflow-x-auto">
         {tabs.map(([key, label]) => (
           // Replaces the address, so Back leaves the customer instead of stepping through tabs.
           <Link
@@ -164,7 +165,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
             replace
             scroll={false}
             aria-current={tab === key ? 'page' : undefined}
-            className={`shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+            className={`shrink-0 border-b-2 px-4 py-2.5 text-center text-sm max-md:px-1 max-md:py-3 font-semibold transition ${
               tab === key
                 ? 'border-primary text-primary'
                 : 'border-transparent text-text-secondary hover:text-text'
@@ -175,14 +176,14 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
         ))}
         <Link
           href={`/deliveries/${id}`}
-          className="shrink-0 border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-text-secondary transition hover:text-text"
+          className="shrink-0 border-b-2 border-transparent px-4 py-2.5 text-center text-sm max-md:px-1 max-md:py-3 font-semibold text-text-secondary transition hover:text-text"
         >
           Open Calendar
         </Link>
       </nav>
 
       {tab === 'overview' ? (
-        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-6 lg:grid-cols-2">
           <Card>
             <h2 className="text-sm font-medium text-text-secondary">
               {duePaise < 0 ? 'Paid in advance' : 'Amount due'}
@@ -215,7 +216,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
             <h2 className="text-sm font-medium text-text-secondary">
               Days delivered in {formatBillingMonth(month)}
             </h2>
-            <dl className="mt-3 grid grid-cols-4 gap-3">
+            <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
               <DayCount label="Delivered" days={days.completed} />
               <DayCount label="Partial" days={days.partial} />
               <DayCount label="Missed" days={days.missed} />
@@ -229,7 +230,11 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
           </Card>
 
           <Card>
-            <h2 className="font-semibold text-text">Daily products</h2>
+            <Fold
+              title="Daily products"
+              note={`${formatPaiseAsRupees(dailyProducts.reduce((sum, p) => sum + p.amountPaise, 0))} a day`}
+              defaultOpen
+            >
             <ul className="mt-3 divide-y divide-border border-y border-border text-sm">
               {dailyProducts.map((p) => (
                 <li key={p.milkTypeId} className="flex items-center justify-between gap-4 py-2.5">
@@ -254,10 +259,11 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
                 {formatPaiseAsRupees(dailyProducts.reduce((sum, p) => sum + p.amountPaise, 0))}
               </span>
             </p>
+            </Fold>
           </Card>
 
           <Card>
-            <h2 className="font-semibold text-text">Delivery and contact</h2>
+            <Fold title="Delivery and contact" defaultOpen>
             <dl className="mt-3 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               <Fact label="Address">{customer.address}</Fact>
               <Fact label="Landmark">{customer.landmark}</Fact>
@@ -270,6 +276,7 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
               </Fact>
               <Fact label="Notes">{customer.notes}</Fact>
             </dl>
+            </Fold>
           </Card>
         </div>
       ) : null}
@@ -342,14 +349,14 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
                     return (
                       <tr key={r.id}>
                         <td className="px-4 py-3 font-medium text-text">{product?.name ?? 'Product'}</td>
-                        <td className="px-4 py-3 tabular-nums">
+                        <td className="px-4 py-3 tabular-nums max-md:order-1">
                           {formatPaiseAsRupees(r.price_paise)}/{unitLabel(product?.unit)}
                         </td>
-                        <td className="px-4 py-3 text-text-secondary">{formatDate(r.effective_from)}</td>
-                        <td className="px-4 py-3 text-text-secondary">
+                        <td data-label="From" className="px-4 py-3 text-text-secondary">{formatDate(r.effective_from)}</td>
+                        <td data-label="Until" className="px-4 py-3 text-text-secondary">
                           {r.effective_to ? formatDate(shiftDate(r.effective_to, -1)) : '—'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label="Status" className="px-4 py-3">
                           <Badge
                             label={isCurrent(r) ? 'Current' : upcoming ? 'Not started yet' : 'Ended'}
                             tone={isCurrent(r) ? 'success' : upcoming ? 'info' : 'neutral'}
@@ -383,12 +390,12 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
               {monthlyBills.map((bill) => (
                 <tr key={bill.id}>
                   <td className="px-4 py-3 font-medium text-text">{formatBillingMonth(bill.billing_month)}</td>
-                  <td className="px-4 py-3 text-text-secondary">{bill.bill_number}</td>
-                  <td className="px-4 py-3 tabular-nums">{formatPaiseAsRupees(bill.total_payable_paise)}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="Bill number" className="px-4 py-3 text-text-secondary">{bill.bill_number}</td>
+                  <td className="px-4 py-3 tabular-nums max-md:order-1 max-md:text-right max-md:font-semibold">{formatPaiseAsRupees(bill.total_payable_paise)}</td>
+                  <td className="px-4 py-3 max-md:order-11">
                     <Badge label={BILL_STATUS_LABEL[bill.status]} tone={BILL_STATUS_TONE[bill.status]} />
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right max-md:order-12">
                     <Link href={`/billing/${bill.id}`} className={`inline-block ${buttonClass('info')}`}>
                       View bill
                     </Link>
@@ -425,18 +432,18 @@ export default async function CustomerDetailPage({ params, searchParams }: PageP
                   const paid = order.payment_status === 'paid';
                   return (
                     <tr key={order.id}>
-                      <td className="px-4 py-3 text-text-secondary">{formatDate(order.order_date)}</td>
+                      <td data-label="Date" className="px-4 py-3 text-text-secondary">{formatDate(order.order_date)}</td>
                       <td className="px-4 py-3 font-medium text-text">
                         {items.map((i) => i.productName).join(', ') || 'Order'}
                       </td>
-                      <td className="px-4 py-3 tabular-nums">{formatPaiseAsRupees(totalAmountPaise)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 tabular-nums max-md:order-1 max-md:text-right max-md:font-semibold">{formatPaiseAsRupees(totalAmountPaise)}</td>
+                      <td className="px-4 py-3 max-md:order-11">
                         <Badge
                           label={cancelled ? 'Cancelled' : paid ? 'Paid' : 'Unpaid'}
                           tone={cancelled ? 'neutral' : paid ? 'success' : 'warning'}
                         />
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right max-md:order-12">
                         <Link href={`/orders/${order.id}/print`} className={`inline-block ${buttonClass('info')}`}>
                           View order
                         </Link>

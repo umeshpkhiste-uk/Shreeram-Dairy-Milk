@@ -13,7 +13,7 @@ export { buttonClass } from './button-styles';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-lg border border-border bg-surface p-5 shadow-sm ${className}`}>
+    <div className={`rounded-lg border border-border bg-surface p-4 shadow-sm md:p-5 ${className}`}>
       {children}
     </div>
   );
@@ -32,15 +32,15 @@ export function PageHeader({
   back?: boolean;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div className="flex items-start gap-4">
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3 md:mb-6 md:gap-4">
+      <div className="flex items-start gap-3 md:gap-4">
         {back ? <BackButton /> : null}
-        <div>
-          <h1 className="text-2xl font-semibold text-text">{title}</h1>
+        <div className="max-md:self-center">
+          <h1 className="text-xl md:text-2xl font-semibold text-text">{title}</h1>
           {description ? <p className="mt-1 text-sm text-text-secondary">{description}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap gap-2 max-md:ml-auto max-md:justify-end">{actions}</div> : null}
     </div>
   );
 }
@@ -78,10 +78,11 @@ export function ErrorText({ message }: { message: string }) {
   );
 }
 
+/** Its rows turn into cards on a phone: see "Lists on a phone" in globals.css. */
 export function Table({ children }: { children: ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full min-w-[640px] text-left text-sm">{children}</table>
+      <table className="list-table w-full min-w-[640px] text-left text-sm">{children}</table>
     </div>
   );
 }

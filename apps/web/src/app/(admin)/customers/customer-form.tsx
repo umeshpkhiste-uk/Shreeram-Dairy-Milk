@@ -163,7 +163,7 @@ export function CustomerForm({
         </label>
       </FormSection>
 
-      <FormSection title="Billing contact" hint="Optional. Only if someone else pays the bill.">
+      <FormSection title="Billing contact" optional hint="Optional. Only if someone else pays the bill.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className={labelClass}>
             Name
@@ -193,7 +193,7 @@ export function CustomerForm({
         </div>
       </FormSection>
 
-      <FormSection title="Notes">
+      <FormSection title="Notes" optional>
         <textarea
           name="notes"
           aria-label="Notes"

@@ -41,7 +41,7 @@ export default async function ReportsPrintPage({ searchParams }: PageProps) {
   const totals = sumBillingSummaryTotals(rows);
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl p-6 max-md:p-0">
       <style dangerouslySetInnerHTML={{ __html: BILL_STYLE }} />
       <div className="no-print mb-4 flex justify-between">
         {/* Not BackButton: this page opens in a new tab, which has no history to go back to. */}
@@ -53,7 +53,7 @@ export default async function ReportsPrintPage({ searchParams }: PageProps) {
         </Link>
         <PrintButton />
       </div>
-      <div className="bill-doc rounded-lg border border-border bg-white p-8">
+      <div className="bill-doc rounded-lg border border-border bg-white p-8 max-md:overflow-x-auto max-md:p-4">
         <div className="header">
           <div className="business">
             {/* eslint-disable-next-line @next/next/no-img-element -- static public asset embedded in a print document */}

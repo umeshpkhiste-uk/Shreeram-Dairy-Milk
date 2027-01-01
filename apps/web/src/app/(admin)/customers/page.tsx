@@ -8,8 +8,9 @@ import {
 } from '@shreeram/shared';
 import Link from 'next/link';
 
-import { FILTER_FIELD_CLASS, pageOf, readTableState, SortHeading, TableFooter } from '@/components/data-table';
+import { FILTER_FIELD_CLASS, ListTable, pageOf, readTableState, TableFooter } from '@/components/data-table';
 import { ClearFiltersButton, FilterForm } from '@/components/filter-form';
+import { RowToggle } from '@/components/row-toggle';
 import { Badge, buttonClass, PageHeader } from '@/components/ui';
 import {
   CUSTOMER_SORT_COLUMNS,
@@ -92,7 +93,7 @@ export default async function CustomersPage({ searchParams }: PageProps) {
             {total === 1 ? 'customer' : 'customers'}
             {filtered ? ' found' : ''}
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 max-md:w-full max-md:[&>select]:flex-1">
             {filtered ? <ClearFiltersButton keep={['per']} /> : null}
             <select
               name="show"
@@ -109,138 +110,141 @@ export default async function CustomersPage({ searchParams }: PageProps) {
           </div>
         </div>
 
-        <div className="overflow-x-auto border-y border-border">
-          <table className="w-full min-w-[56rem] table-fixed text-left text-sm">
-            <colgroup>
-              <col className="w-[21.5%]" />
-              <col className="w-[12%]" />
-              <col className="w-[12%]" />
-              <col className="w-[19%]" />
-              <col className="w-[13%]" />
-              <col className="w-[11%]" />
-              <col className="w-[11.5%]" />
-            </colgroup>
-            <thead className="bg-surface-muted text-text-secondary">
-              <tr className="text-xs font-medium uppercase">
-                <SortHeading table={table} by="name" label="Name" />
-                <th className="px-2 pt-3 pb-1">Mobile</th>
-                <SortHeading table={table} by="area" label="Area" />
-                <th className="px-2 pt-3 pb-1">Daily products</th>
-                <th className="px-2 pt-3 pb-1">Worker</th>
-                <SortHeading table={table} by="due" label="Due" descendingFirst />
-                <th className="px-2 pt-3 pb-1">Status</th>
-              </tr>
-              <tr className="border-b border-border">
-                <th className="px-2 pt-1 pb-3">
-                  <input name="name" aria-label="Filter by name" defaultValue={params.name} placeholder="Search name" className={FILTER_FIELD_CLASS} />
-                </th>
-                <th className="px-2 pt-1 pb-3">
-                  <input name="mobile" aria-label="Filter by mobile" inputMode="tel" defaultValue={params.mobile} placeholder="Number" className={FILTER_FIELD_CLASS} />
-                </th>
-                <th className="px-2 pt-1 pb-3">
-                  <select name="area" aria-label="Filter by area" defaultValue={params.area ?? ''} className={FILTER_FIELD_CLASS}>
-                    <option value="">All areas</option>
-                    {areas.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </th>
-                <th className="px-2 pt-1 pb-3">
-                  <select name="product" aria-label="Filter by daily product" defaultValue={filters.productId ?? ''} className={FILTER_FIELD_CLASS}>
-                    <option value="">All products</option>
-                    {milkTypes.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-                </th>
-                <th className="px-2 pt-1 pb-3">
-                  <select name="worker" aria-label="Filter by worker" defaultValue={filters.workerId ?? ''} className={FILTER_FIELD_CLASS}>
-                    <option value="">All</option>
-                    <option value="none">None</option>
-                    {workers.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.fullName}
-                      </option>
-                    ))}
-                  </select>
-                </th>
-                <th className="px-2 pt-1 pb-3">
-                  <select name="due" aria-label="Filter by amount due" defaultValue={filters.due ?? ''} className={FILTER_FIELD_CLASS}>
-                    <option value="">Any</option>
-                    <option value="yes">Due</option>
-                    <option value="no">No dues</option>
-                  </select>
-                </th>
-                <th className="px-2 pt-1 pb-3">
-                  <select name="status" aria-label="Filter by status" defaultValue={filters.status} className={FILTER_FIELD_CLASS}>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="all">All</option>
-                  </select>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center">
-                    <p className="font-medium text-text">No customers match these filters</p>
-                    <p className="mt-1 text-text-secondary">Change a filter above, or clear them all.</p>
-                  </td>
-                </tr>
-              ) : (
-                rows.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-surface-muted">
-                    <td className="px-2 py-2.5">
-                      <Link href={`/customers/${customer.id}`} className={`inline-block max-w-full ${buttonClass('secondary')}`}>
-                        {customer.full_name}
-                      </Link>
-                    </td>
-                    <td className="px-2 py-2.5 text-text-secondary tabular-nums">{customer.mobile_number}</td>
-                    <td className="px-2 py-2.5 text-text-secondary">{customer.locality ?? '—'}</td>
-                    <td className="px-2 py-2.5 text-text-secondary">
-                      {customerProducts(customer).map(({ milkTypeId, quantity }) => {
-                        const product = milkTypeById.get(milkTypeId);
-                        return (
-                          <div key={milkTypeId}>
-                            {product?.name ?? 'Product'}{' '}
-                            <span className="whitespace-nowrap">{formatQuantity(quantity, product?.unit)}</span>
-                          </div>
-                        );
-                      })}
-                    </td>
-                    <td className="px-2 py-2.5 text-text-secondary">
-                      {customer.assigned_worker_id ? (
-                        (workerNameById.get(customer.assigned_worker_id) ?? 'Unknown worker')
-                      ) : (
-                        <Badge label="Not assigned" tone="warning" />
-                      )}
-                    </td>
-                    <td className="px-2 py-2.5 tabular-nums">
-                      {customer.due_paise > 0 ? (
-                        <span className="font-semibold text-danger">{formatPaiseAsRupees(customer.due_paise)}</span>
-                      ) : customer.due_paise < 0 ? (
-                        <span className="text-success">{formatPaiseAsRupees(-customer.due_paise)} advance</span>
-                      ) : (
-                        <span className="text-text-secondary">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2.5">
-                      <Badge
-                        label={customer.status === 'active' ? 'Active' : 'Inactive'}
-                        tone={customer.status === 'active' ? 'success' : 'neutral'}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <ListTable
+          table={table}
+          empty={rows.length === 0 ? 'No customers match these filters' : null}
+          columns={[
+            {
+              label: 'Name',
+              width: 21.5,
+              sortBy: 'name',
+              filter: (
+                <input name="name" aria-label="Filter by name" defaultValue={params.name} placeholder="Search name" className={FILTER_FIELD_CLASS} />
+              ),
+            },
+            {
+              label: 'Mobile',
+              width: 12,
+              filter: (
+                <input name="mobile" aria-label="Filter by mobile" inputMode="tel" defaultValue={params.mobile} placeholder="Number" className={FILTER_FIELD_CLASS} />
+              ),
+            },
+            {
+              label: 'Area',
+              width: 12,
+              sortBy: 'area',
+              filter: (
+                <select name="area" aria-label="Filter by area" defaultValue={params.area ?? ''} className={FILTER_FIELD_CLASS}>
+                  <option value="">All areas</option>
+                  {areas.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              ),
+            },
+            {
+              label: 'Daily products',
+              width: 19,
+              filter: (
+                <select name="product" aria-label="Filter by daily product" defaultValue={filters.productId ?? ''} className={FILTER_FIELD_CLASS}>
+                  <option value="">All products</option>
+                  {milkTypes.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              ),
+            },
+            {
+              label: 'Worker',
+              width: 13,
+              filter: (
+                <select name="worker" aria-label="Filter by worker" defaultValue={filters.workerId ?? ''} className={FILTER_FIELD_CLASS}>
+                  <option value="">All</option>
+                  <option value="none">None</option>
+                  {workers.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.fullName}
+                    </option>
+                  ))}
+                </select>
+              ),
+            },
+            {
+              label: 'Due',
+              width: 11,
+              sortBy: 'due',
+              descendingFirst: true,
+              filter: (
+                <select name="due" aria-label="Filter by amount due" defaultValue={filters.due ?? ''} className={FILTER_FIELD_CLASS}>
+                  <option value="">Any</option>
+                  <option value="yes">Due</option>
+                  <option value="no">No dues</option>
+                </select>
+              ),
+            },
+            {
+              label: 'Status',
+              width: 11.5,
+              filter: (
+                <select name="status" aria-label="Filter by status" defaultValue={filters.status} className={FILTER_FIELD_CLASS}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="all">All</option>
+                </select>
+              ),
+            },
+          ]}
+        >
+          {rows.map((customer) => (
+            <tr key={customer.id} className="hover:bg-surface-muted">
+              <td className="px-2 py-2.5">
+                <Link href={`/customers/${customer.id}`} className={`inline-block max-w-full ${buttonClass('secondary')}`}>
+                  {customer.full_name}
+                </Link>
+              </td>
+              <td data-label="Mobile" className="px-2 py-2.5 text-text-secondary tabular-nums">{customer.mobile_number}</td>
+              <td data-label="Area" className="px-2 py-2.5 text-text-secondary">{customer.locality ?? '—'}</td>
+              <td className="px-2 py-2.5 text-text-secondary max-md:order-2">
+                {customerProducts(customer).map(({ milkTypeId, quantity }) => {
+                  const product = milkTypeById.get(milkTypeId);
+                  return (
+                    <div key={milkTypeId}>
+                      {product?.name ?? 'Product'}{' '}
+                      <span className="whitespace-nowrap">{formatQuantity(quantity, product?.unit)}</span>
+                    </div>
+                  );
+                })}
+              </td>
+              <td data-label="Worker" className="px-2 py-2.5 text-text-secondary">
+                {customer.assigned_worker_id ? (
+                  (workerNameById.get(customer.assigned_worker_id) ?? 'Unknown worker')
+                ) : (
+                  <Badge label="Not assigned" tone="warning" />
+                )}
+              </td>
+              <td className="px-2 py-2.5 tabular-nums max-md:order-1 max-md:text-right">
+                {customer.due_paise > 0 ? (
+                  <span className="font-semibold text-danger">{formatPaiseAsRupees(customer.due_paise)}</span>
+                ) : customer.due_paise < 0 ? (
+                  <span className="text-success">{formatPaiseAsRupees(-customer.due_paise)} advance</span>
+                ) : (
+                  <span className="text-text-secondary">—</span>
+                )}
+              </td>
+              <td data-label="Status" className="px-2 py-2.5">
+                <Badge
+                  label={customer.status === 'active' ? 'Active' : 'Inactive'}
+                  tone={customer.status === 'active' ? 'success' : 'neutral'}
+                />
+              </td>
+              <RowToggle name={customer.full_name} />
+            </tr>
+          ))}
+        </ListTable>
 
         <TableFooter {...table} page={page} total={total} />
       </FilterForm>

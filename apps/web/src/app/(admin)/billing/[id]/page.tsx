@@ -19,6 +19,7 @@ import {
 
 import { BackButton } from '@/components/back-button';
 import { ActionForm } from '@/components/action-form';
+import { Fold } from '@/components/fold';
 import { Badge, buttonClass, Card, DangerButton, PrimaryButton } from '@/components/ui';
 import { getBillDocument, getBillWithDetails, listUnbilledMonths } from '@/lib/data/bills';
 import { listPendingPaymentClaims } from '@/lib/data/payments';
@@ -83,20 +84,20 @@ export default async function BillDetailPage({ params }: PageProps) {
   const boundRecordPayment = recordPaymentAction.bind(null, id);
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Equal side columns keep the customer name centered on the page. */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-4">
+    <div className="flex flex-col gap-4 md:gap-6">
+      {/* Equal side columns keep the customer name centered on the page; on a phone the buttons go below it. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 md:grid-cols-[1fr_auto_1fr] md:gap-4">
         <div>
           <BackButton />
         </div>
-        <div className="text-center">
-          <h1 className="text-2xl font-semibold text-text">{document.customer.fullName}</h1>
+        <div className="md:text-center">
+          <h1 className="text-xl md:text-2xl font-semibold text-text">{document.customer.fullName}</h1>
           <p className="mt-1 text-sm text-text-secondary">
             Bill Number: {bill.bill_number} ·{' '}
             {formatBillPeriod(bill.billing_month, document.bill.billedThrough)}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex gap-2 max-md:col-span-full max-md:flex-wrap max-md:items-center max-md:justify-end md:flex-col md:items-end">
           {/* Paid is said by the "Bill paid" button, or not needed while the bill is regenerated. */}
           {bill.status !== 'finalized' && bill.status !== 'paid' ? (
             <Badge label={BILL_STATUS_LABEL[bill.status]} tone={BILL_STATUS_TONE[bill.status]} />
@@ -175,8 +176,8 @@ export default async function BillDetailPage({ params }: PageProps) {
         </div>
 
         <h2 className="mb-3 text-lg font-semibold text-text">Delivery breakdown</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto max-md:-mx-4 max-md:border-y max-md:border-border">
+          <table className="list-table w-full text-left text-sm">
             <thead className="text-xs font-medium uppercase text-text-secondary">
               <tr>
                 <th className="py-2">Product type</th>
@@ -202,14 +203,14 @@ export default async function BillDetailPage({ params }: PageProps) {
                         <span className="block text-xs text-text-secondary">{line.detail}</span>
                       ) : null}
                     </td>
-                    <td className="py-2 text-right">{line.days}</td>
-                    <td className="py-2 text-right">
+                    <td data-label="Total days delivery" className="py-2 text-right">{line.days}</td>
+                    <td data-label="Quantity" className="py-2 text-right">
                       {formatQuantityTotal([{ quantity: line.quantityMl, unit: line.unit }])}
                     </td>
-                    <td className="py-2 text-right">
+                    <td data-label="Rate" className="py-2 text-right">
                       {formatPaiseAsRupees(line.pricePaise)}/{unitLabel(line.unit)}
                     </td>
-                    <td className="py-2 text-right">{formatPaiseAsRupees(line.amountPaise)}</td>
+                    <td className="py-2 text-right max-md:order-1 max-md:font-semibold">{formatPaiseAsRupees(line.amountPaise)}</td>
                   </tr>
                 ))
               )}
@@ -217,7 +218,7 @@ export default async function BillDetailPage({ params }: PageProps) {
           </table>
         </div>
 
-        <div className="mt-4 ml-auto max-w-xs text-sm">
+        <div className="mt-4 ml-auto text-sm md:max-w-xs">
           <Row label="Previous outstanding balance" value={bill.previous_outstanding_balance_paise} />
           <Row label="Current Month Charges" value={bill.subtotal_paise} />
           <Row label="Adjustments" value={bill.adjustments_total_paise} />
@@ -231,7 +232,11 @@ export default async function BillDetailPage({ params }: PageProps) {
 
       {!isVoided ? (
         <Card>
-          <h2 className="mb-3 text-lg font-semibold text-text">Adjustments</h2>
+          <Fold
+            title="Adjustments"
+            note={adjustments.length > 0 ? String(adjustments.length) : undefined}
+            headingClass="mb-3 text-lg font-semibold text-text"
+          >
           <div className="flex flex-wrap items-end gap-3">
             <AdjustmentForm action={boundAddAdjustment} />
             {isDraft ? (
@@ -247,6 +252,7 @@ export default async function BillDetailPage({ params }: PageProps) {
               ))}
             </ul>
           ) : null}
+          </Fold>
         </Card>
       ) : null}
 
@@ -259,7 +265,12 @@ export default async function BillDetailPage({ params }: PageProps) {
 
       {!isDraft && !isVoided && payments.length > 0 ? (
         <Card>
-          <h2 className="mb-3 text-lg font-semibold text-text">Payment records</h2>
+          <Fold
+            title="Payment records"
+            note={String(payments.length)}
+            defaultOpen
+            headingClass="mb-3 text-lg font-semibold text-text"
+          >
           <ul className="flex flex-col gap-2 text-sm">
             {payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3">
@@ -275,6 +286,7 @@ export default async function BillDetailPage({ params }: PageProps) {
               </li>
             ))}
           </ul>
+          </Fold>
         </Card>
       ) : null}
     </div>
@@ -283,7 +295,7 @@ export default async function BillDetailPage({ params }: PageProps) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-surface-muted px-3 py-2">
+    <div className="rounded-md bg-surface-muted px-3 py-2 max-md:last:col-span-2">
       <p className="text-xl font-semibold text-text">{value}</p>
       <p className="text-xs text-text-secondary">{label}</p>
     </div>
